@@ -1,6 +1,11 @@
 # Infrastructure Design — Unit-G1S1: Hoja de Vida + Expediente + Storage
 
-## S3 Bucket Configuration
+> **NOTA (post-auditoría técnica)**: el bucket S3 descrito abajo nunca se
+> aprovisionó — el storage real es filesystem local (`STORAGE_ROOT_PATH`),
+> con volumen persistente declarado en `docker-compose.yml`. Ver auditoría
+> técnica §5.
+
+## S3 Bucket Configuration (diseño original, no implementado)
 
 ### Bucket Setup
 ```

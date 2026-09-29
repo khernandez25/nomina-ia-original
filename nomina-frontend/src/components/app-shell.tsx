@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useState, useEffect } from "react";
 import {
   LayoutDashboard,
@@ -43,6 +43,12 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-context";
+import { api } from "@/lib/api";
+
+// Módulos sin backend real detrás — demos visuales, no llaman a ningún
+// servicio productivo (auditoría §7). Se marcan para que no se confundan
+// con los módulos productivos del mismo menú.
+const DEMO_ROUTES = new Set(["/asistente", "/agentes", "/portal-operadoras"]);
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard; group: string }[] = [
   { href: "/", label: "Resumen", icon: LayoutDashboard, group: "Operación" },
@@ -125,10 +131,27 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; group: s
 
 const GROUPS = ["Operación", "Novedades", "Aportes", "Cierre", "Tributario", "Estructura", "Analítica", "Configuración", "Gestión Humana"];
 
-function NavMenu({ pathname }: { pathname: string }) {
+function isRouteAllowed(pathname: string, allowedHrefs: Set<string> | null): boolean {
+  if (allowedHrefs === null) return true;
+  return NAV.some((n) => {
+    if (!allowedHrefs.has(n.href)) return false;
+    return n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+  });
+}
+
+function NavMenu({
+  pathname,
+  allowedHrefs,
+}: {
+  pathname: string;
+  /** null = sin restricción (acceso total); Set = solo estos hrefs visibles */
+  allowedHrefs: Set<string> | null;
+}) {
+  const visibleNav = allowedHrefs === null ? NAV : NAV.filter((n) => allowedHrefs.has(n.href));
+
   // Determinar qué grupo tiene la ruta activa
   const activeGroup = GROUPS.find((g) =>
-    NAV.filter((n) => n.group === g).some((n) =>
+    visibleNav.filter((n) => n.group === g).some((n) =>
       n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)
     )
   );
@@ -147,7 +170,8 @@ function NavMenu({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Navegacion principal" className="flex-1 px-4 py-6 overflow-y-auto">
       {GROUPS.map((g) => {
-        const items = NAV.filter((n) => n.group === g);
+        const items = visibleNav.filter((n) => n.group === g);
+        if (items.length === 0) return null;
         const isOpen = open[g] ?? false;
         const hasActive = items.some((n) =>
           n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)
@@ -188,7 +212,12 @@ function NavMenu({ pathname }: { pathname: string }) {
                           <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-terracotta-500" />
                         )}
                         <Icon size={16} strokeWidth={1.75} />
-                        <span>{n.label}</span>
+                        <span className="flex-1">{n.label}</span>
+                        {DEMO_ROUTES.has(n.href) && (
+                          <span className="text-[8px] uppercase tracking-wider px-1.5 py-0.5 border border-cream-300/30 text-cream-300/60">
+                            Demo
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );
@@ -202,10 +231,34 @@ function NavMenu({ pathname }: { pathname: string }) {
   );
 }
 
+interface MiPerfil { nombre_completo: string; email: string; }
+interface MisPermisos { acceso_total: boolean; permisos: string[]; }
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const [perfil, setPerfil] = useState<MiPerfil | null>(null);
+  // null = sin restricción todavía (acceso total: bootstrap, super/admin, o
+  // fallo del backend — nunca bloquear el menú por un error de red)
+  const [allowedHrefs, setAllowedHrefs] = useState<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    api<MiPerfil>("/api/v1/admin/usuarios/me").then(setPerfil).catch(() => {});
+    api<MisPermisos>("/api/v1/admin/mis-permisos")
+      .then((mp) => setAllowedHrefs(mp.acceso_total ? null : new Set(mp.permisos)))
+      .catch(() => {
+        // Backend viejo (sin migración de permisos aplicada) u otro error:
+        // no bloquear el menú, dejar acceso total.
+      });
+  }, [user]);
+
+  const routeAllowed = isRouteAllowed(pathname, allowedHrefs);
+  useEffect(() => {
+    if (!routeAllowed) router.replace("/");
+  }, [routeAllowed, router]);
 
   return (
     <div className="min-h-screen flex">
@@ -222,7 +275,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
 
-        <NavMenu pathname={pathname} />
+        <NavMenu pathname={pathname} allowedHrefs={allowedHrefs} />
 
         <div className="px-4 pt-4 pb-6 border-t border-ink-700">
           {user && (
@@ -230,8 +283,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="text-[10px] uppercase tracking-[0.16em] text-cream-300/60">
                 Sesión activa
               </div>
-              <div className="text-sm text-cream-50 mt-0.5 truncate">
-                {user.sub.slice(0, 8)}…
+              <div className="text-sm text-cream-50 mt-0.5 truncate" title={perfil?.email}>
+                {perfil ? perfil.nombre_completo || perfil.email : `${user.sub.slice(0, 8)}…`}
               </div>
               <div className="text-[11px] text-cream-300/70 font-mono mt-0.5">{user.rol}</div>
             </div>
@@ -256,7 +309,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <main role="main" aria-label="Contenido principal" className="flex-1 min-w-0">
-        <div className="max-w-[1400px] mx-auto px-10 py-10 animate-fadeup">{children}</div>
+        <div className="max-w-[1400px] mx-auto px-10 py-10 animate-fadeup">
+          {routeAllowed ? children : null}
+        </div>
       </main>
     </div>
   );

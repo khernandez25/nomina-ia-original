@@ -64,6 +64,19 @@ class ExpedienteService:
             raise ValueError("Documento no encontrado")
         return await self._storage.generate_presigned_url(doc.s3_key, expiration)
 
+    async def descargar_contenido(self, documento_id: UUID) -> tuple[bytes, str, str]:
+        """Devuelve (contenido, content_type, nombre_archivo) para servir la
+        descarga directamente — generate_presigned_url no produce una URL
+        utilizable con almacenamiento local (auditoría técnica §5.1)."""
+        doc = await self._docs.get(documento_id)
+        if not doc:
+            raise ValueError("Documento no encontrado")
+        content = await self._storage.download(doc.s3_key)
+        if content is None:
+            raise ValueError("Archivo no encontrado en almacenamiento")
+        ext = doc.s3_key.rsplit(".", 1)[-1]
+        return content, doc.content_type, f"{doc.nombre}.{ext}"
+
     async def listar_documentos(
         self,
         vinculacion_id: UUID,

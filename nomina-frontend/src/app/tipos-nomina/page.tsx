@@ -55,7 +55,7 @@ export default function TiposNominaPage() {
     try {
       setItems(await api<TipoNomina[]>("/api/v1/config/tipos-nomina"));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Error");
+      setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -122,7 +122,7 @@ function TipoNominaCard({
       const aplicadosIds = new Set(aplicados.map((a) => a.concepto_id));
       setDisponibles(todos.filter((c) => !aplicadosIds.has(c.id)));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Error");
+      setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -142,7 +142,7 @@ function TipoNominaCard({
       loadConceptos();
       setShowAdd(false);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Error");
+      setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     }
   };
 
@@ -151,7 +151,7 @@ function TipoNominaCard({
       await api(`/api/v1/config/tipos-nomina/${tipo.id}/conceptos/${conceptoId}`, { method: "DELETE" });
       loadConceptos();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Error");
+      setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     }
   };
 
@@ -289,7 +289,7 @@ function NuevoTipoForm({
           await api("/api/v1/config/tipos-nomina", { method: "POST", json: body });
           onCreated();
         } catch (err) {
-          setError(err instanceof ApiError ? err.message : "Error");
+          setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
         }
       }}
       className="grid grid-cols-1 md:grid-cols-4 gap-5"

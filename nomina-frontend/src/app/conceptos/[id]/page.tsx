@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, FunctionSquare, History } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { AttributeField, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import { api, ApiError, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -196,10 +196,9 @@ export default function ConceptoDetailPage() {
 
           {/* Atributos */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-cream-300 border border-cream-300 mb-8">
-            <Field label="Vigencia" value={`${fmtDate(c.vigencia_desde)}${c.vigencia_hasta ? ` → ${fmtDate(c.vigencia_hasta)}` : " · vigente"}`} />
-            <Field label="Regla de redondeo" value={c.rounding_rule} mono />
-            <Field label="Depende de" value={c.depends_on.length > 0 ? c.depends_on.join(", ") : "—"} mono />
-            <Field label="ID" value={c.id} mono small />
+            <AttributeField label="Vigencia" value={`${fmtDate(c.vigencia_desde)}${c.vigencia_hasta ? ` → ${fmtDate(c.vigencia_hasta)}` : " · vigente"}`} />
+            <AttributeField label="Regla de redondeo" value={c.rounding_rule} mono />
+            <AttributeField label="Depende de" value={c.depends_on.length > 0 ? c.depends_on.join(", ") : "—"} mono />
           </div>
 
           {/* Historial */}
@@ -251,15 +250,6 @@ function Flag({ label, value }: { label: string; value: boolean }) {
     <div className="bg-cream-50 p-4">
       <div className="text-[10px] uppercase tracking-[0.14em] text-ink-500 font-semibold mb-1">{label}</div>
       <div className={`text-base font-mono ${value ? "text-jade-500" : "text-ink-400"}`}>{value ? "✓ Sí" : "— No"}</div>
-    </div>
-  );
-}
-
-function Field({ label, value, mono, small }: { label: string; value: string; mono?: boolean; small?: boolean }) {
-  return (
-    <div className="bg-cream-50 p-5">
-      <div className="text-[10px] uppercase tracking-[0.14em] text-ink-500 font-semibold mb-1.5">{label}</div>
-      <div className={`text-ink-900 break-all ${mono ? "font-mono" : ""} ${small ? "text-xs" : "text-sm"}`}>{value}</div>
     </div>
   );
 }

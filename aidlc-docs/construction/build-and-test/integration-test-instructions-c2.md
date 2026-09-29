@@ -2,7 +2,7 @@
 
 ## Prerequisites
 - PostgreSQL 17+ running locally
-- S3 bucket or MinIO configured
+- Directorio de storage local con permisos de escritura (`STORAGE_ROOT_PATH`, no S3/MinIO — ver auditoría técnica §5)
 - All migrations applied (0001-0031)
 
 ## Integration Test Scenarios
@@ -15,13 +15,17 @@ THEN tenant B NO puede ver los datos de tenant A (RLS enforced)
 ```
 **Tables**: All 42 new tables must pass RLS isolation test
 
-### IT-C2-02: S3 Upload + Download Flow
+### IT-C2-02: Local Storage Upload + Download Flow
 ```
 GIVEN un empleado con vinculación activa
 WHEN se sube un documento PDF al expediente
-THEN el archivo se almacena en S3 con key {tenant_id}/expedientes/{vinc_id}/{uuid}.pdf
-AND se genera URL pre-firmada válida para descarga
-AND URL expira después del tiempo configurado
+THEN el archivo se almacena en {STORAGE_ROOT_PATH}/{tenant_id}/expedientes/{vinc_id}/{uuid}.pdf
+AND se puede descargar leyendo esa misma ruta
+
+NOTA: LocalStorageService.generate_presigned_url() NO genera una URL firmada
+real (código heredado del diseño original S3/MinIO) — devuelve la ruta
+absoluta del archivo en disco e ignora expiration_seconds. No hay
+expiración real que probar hasta que se implemente (ver auditoría §5.1).
 ```
 
 ### IT-C2-03: Hoja de Vida Completa (parallel queries)
@@ -82,5 +86,5 @@ pytest tests/integration/ -v -m integration --tb=short
 
 ## Notes
 - Integration tests require PostgreSQL with RLS enabled
-- S3 tests can use MinIO locally: `docker run -p 9000:9000 minio/minio server /data`
-- Set `S3_ENDPOINT_URL=http://localhost:9000` for MinIO
+- Storage tests only need a writable local directory; set `STORAGE_ROOT_PATH`
+  to a temp folder — no external service (S3/MinIO) required

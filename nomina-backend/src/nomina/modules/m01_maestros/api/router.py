@@ -316,8 +316,13 @@ def create_router() -> APIRouter:
         except TransicionEstadoInvalidError as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
         await repo.update_estado(v)
+        # Leer antes de comprometer: SET LOCAL app.tenant_id (RLS) solo dura
+        # mientras la transacción sigue abierta — tras el commit, la
+        # siguiente consulta filtrada por tenant ya no ve nada (auditoría
+        # descubierta corriendo la app localmente).
+        out = VinculacionOut(**(await repo.get_dict(vinc_id)))
         await session.commit()
-        return VinculacionOut(**(await repo.get_dict(vinc_id)))
+        return out
 
     @router.post("/vinculaciones/{vinc_id}/retirar", response_model=VinculacionOut)
     async def retirar_vinculacion(
@@ -335,8 +340,9 @@ def create_router() -> APIRouter:
         except (TransicionEstadoInvalidError, FechaRetiroInvalidError) as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
         await repo.update_estado(v)
+        out = VinculacionOut(**(await repo.get_dict(vinc_id)))
         await session.commit()
-        return VinculacionOut(**(await repo.get_dict(vinc_id)))
+        return out
 
     # ---------- Beneficiarios familiares / conceptos / documentos ----------
     _wire_extras_endpoints(router)
@@ -824,8 +830,9 @@ def _wire_extras_endpoints(router: APIRouter) -> None:
         await repo.cerrar_cargo_actual(vinc_id, body.fecha_efectiva)
         await repo.abrir_cargo(vinc_id, body.cargo_id, body.fecha_efectiva, body.motivo)
         await vr.update_fields(vinc_id, {"cargo_id": body.cargo_id})
+        out = VinculacionOut(**(await vr.get_dict(vinc_id)))
         await session.commit()
-        return VinculacionOut(**(await vr.get_dict(vinc_id)))
+        return out
 
     @router.post(
         "/vinculaciones/{vinc_id}/cambio-salario",
@@ -852,8 +859,9 @@ def _wire_extras_endpoints(router: APIRouter) -> None:
             acto_soporte=body.acto_soporte,
         )
         await vr.update_fields(vinc_id, {"salario_base": _Dec(str(body.nuevo_salario))})
+        out = VinculacionOut(**(await vr.get_dict(vinc_id)))
         await session.commit()
-        return VinculacionOut(**(await vr.get_dict(vinc_id)))
+        return out
 
 
 get_session_dependency = _get_session

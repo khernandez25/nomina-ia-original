@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, Users, CreditCard, Scale, ClipboardList, TrendingUp } from "lucide-react";
 import { ModulePage } from "@/components/module-page";
 import { Card, Button, Select } from "@/components/ui";
-import { api, ApiError, API_BASE } from "@/lib/api";
+import { api, apiBlob, ApiError, saveBlob } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Periodo {
@@ -53,27 +53,7 @@ export default function ReportesPage() {
     setGenerating(type);
     setError(null);
     try {
-      const token = localStorage.getItem("nomina:access_token");
-      const res = await fetch(
-        `${API_BASE}/api/v1/reportes/${type}?periodo_id=${periodoId}&formato=${formato}`,
-        {
-          headers: {
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
-          },
-        }
-      );
-      if (!res.ok) {
-        const text = await res.text();
-        let detail: string;
-        try {
-          const parsed = JSON.parse(text);
-          detail = parsed.detail ?? `HTTP ${res.status}`;
-        } catch {
-          detail = text || `HTTP ${res.status}`;
-        }
-        throw new Error(detail);
-      }
-
+      const res = await apiBlob(`/api/v1/reportes/${type}?periodo_id=${periodoId}&formato=${formato}`);
       const blob = await res.blob();
       const contentDisposition = res.headers.get("content-disposition");
       let filename = `reporte-${type}.csv`;
@@ -81,16 +61,9 @@ export default function ReportesPage() {
         const match = contentDisposition.match(/filename="?([^";\n]+)"?/);
         if (match) filename = match[1];
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      saveBlob(blob, filename);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error generando reporte");
+      setError(e instanceof ApiError ? e.message : "Error generando reporte");
     } finally {
       setGenerating(null);
     }

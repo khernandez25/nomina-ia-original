@@ -16,7 +16,7 @@ from ..infrastructure.repository import (
     NivelEducativoRepository,
     TarjetaRepository,
 )
-from .....core.storage.infrastructure.s3_storage import S3StorageService, FileValidationError
+from .....core.storage.infrastructure.local_storage import LocalStorageService, FileValidationError
 from .schemas import (
     CertificacionIn,
     CertificacionOut,
@@ -57,7 +57,7 @@ def get_session_dependency():
 def _get_service(
     session: AsyncSession,
     tenant_id: UUID,
-    storage: S3StorageService | None = None,
+    storage: LocalStorageService | None = None,
 ) -> HojaVidaService:
     return HojaVidaService(
         formacion_repo=FormacionRepository(session),
@@ -66,7 +66,7 @@ def _get_service(
         competencia_repo=CompetenciaEmpleadoRepository(session),
         certificacion_repo=CertificacionRepository(session),
         nivel_repo=NivelEducativoRepository(session),
-        storage=storage or S3StorageService(),
+        storage=storage or LocalStorageService(),
         tenant_id=tenant_id,
     )
 
@@ -272,6 +272,18 @@ def create_router() -> APIRouter:
         except FileValidationError as e:
             raise HTTPException(status_code=400, detail=str(e))
         return {"foto_url": url}
+
+    @router.get("/hoja-vida/{persona_id}/foto")
+    async def obtener_foto(
+        persona_id: UUID,
+        x_tenant_id: UUID = Depends(_get_tenant_id),
+        session: AsyncSession = Depends(_get_session),
+    ):
+        svc = _get_service(session, x_tenant_id)
+        content, content_type = await svc.descargar_foto(persona_id)
+        if content is None:
+            raise HTTPException(status_code=404, detail="Sin foto")
+        return Response(content=content, media_type=content_type)
 
     # ── Hoja de Vida Completa ──────────────────────────────────
 

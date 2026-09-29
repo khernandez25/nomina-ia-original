@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Upload, Send, Bot, User, Settings, Plus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, Input, Select, SectionHeader } from "@/components/ui";
-import { api, API_BASE, ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Mensaje { id: string; rol: string; contenido: string; created_at: string; }
@@ -40,7 +40,7 @@ export default function MigracionPage() {
     setLoading(true); setError(null);
     try {
       setSesion(await api<Sesion>("/api/v1/migracion/sesiones", { method: "POST" }));
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
 
@@ -50,15 +50,8 @@ export default function MigracionPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const token = localStorage.getItem("nomina:access_token");
-      const res = await fetch(`${API_BASE}/api/v1/migracion/sesiones/${sesion.id}/archivo`, {
-        method: "POST",
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Tenant-Id": "00000000-0000-0000-0000-000000000001" },
-        body: fd,
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setSesion(await res.json());
-    } catch (e: any) { setError(e.message || "Error subiendo archivo"); }
+      setSesion(await api<Sesion>(`/api/v1/migracion/sesiones/${sesion.id}/archivo`, { method: "POST", body: fd }));
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Error subiendo archivo"); }
     finally { setSending(false); }
   };
 
@@ -68,7 +61,7 @@ export default function MigracionPage() {
     const msg = mensaje; setMensaje("");
     try {
       setSesion(await api<Sesion>(`/api/v1/migracion/sesiones/${sesion.id}/mensaje`, { method: "POST", json: { contenido: msg } }));
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setSending(false); }
   };
 
@@ -79,7 +72,7 @@ export default function MigracionPage() {
         modelo: fd.get("modelo"), endpoint: fd.get("endpoint") || null,
       }});
       setShowConfig(false); loadConfigs();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const configActiva = configs.find((c) => c.activo);

@@ -207,6 +207,29 @@ export function Badge({
   );
 }
 
+// ----- Attribute field (tile) -----
+// Compartido por las páginas de detalle (conceptos/[id], periodos/[id], ...)
+// que muestran atributos de solo lectura en una grilla de celdas.
+
+export function AttributeField({
+  label,
+  value,
+  mono,
+  small,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  small?: boolean;
+}) {
+  return (
+    <div className="bg-cream-50 p-5">
+      <div className="text-[10px] uppercase tracking-[0.14em] text-ink-500 font-semibold mb-1.5">{label}</div>
+      <div className={`text-ink-900 break-all ${mono ? "font-mono" : ""} ${small ? "text-xs" : "text-sm"}`}>{value}</div>
+    </div>
+  );
+}
+
 // ----- Empty state -----
 
 export function EmptyState({

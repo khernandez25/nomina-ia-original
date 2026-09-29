@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
 
 revision = "0029_g2s2_organigrama"
-down_revision = "0028_g2s1_calendario_sedes_entidad"
+down_revision = "0028_g2s1_calendario_sedes"
 branch_labels = None
 depends_on = None
 

@@ -1,5 +1,9 @@
 # Code Summary — Unit-G1S1: Hoja de Vida + Expediente + Storage
 
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO reflejan el
+> diseño original. El storage real es filesystem local (`LocalStorageService`)
+> — ver auditoría técnica §5.
+
 ## Files Created
 
 ### C-STORAGE (transversal)

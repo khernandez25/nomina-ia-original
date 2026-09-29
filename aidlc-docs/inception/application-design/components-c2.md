@@ -1,6 +1,10 @@
 # Components — Ciclo 2: Gestion Humana
 
 > Nuevos bounded contexts y componentes. Los componentes del Ciclo 1 (C-AUTH, C-TENANT, C-AUDIT, C-LLM, BC2-Payroll Core) se mantienen sin cambios.
+>
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO en C-STORAGE
+> reflejan el diseño original. El storage real es filesystem local
+> (`STORAGE_ROOT_PATH`) — ver auditoría técnica §5.
 
 ---
 

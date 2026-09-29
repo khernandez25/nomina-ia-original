@@ -47,6 +47,7 @@ export default function OrganigramaPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [body, setBody] = useState({ nombre: "", codigo: "", nivel: 1, tipo: "DIRECCION", parent_id: "" });
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -61,8 +62,6 @@ export default function OrganigramaPage() {
 
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
   if (!ready || !user) return null;
-
-  const [body, setBody] = useState({ nombre: "", codigo: "", nivel: 1, tipo: "DIRECCION", parent_id: "" });
 
   const crear = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);

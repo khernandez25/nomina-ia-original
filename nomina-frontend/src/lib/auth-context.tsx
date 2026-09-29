@@ -68,19 +68,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Auto-login en modo desarrollo (sin auth)
+  // Auto-login solo en modo desarrollo local, y solo si se habilita
+  // explícitamente con NEXT_PUBLIC_AUTO_LOGIN_DEV=true. Nunca debe correr
+  // en producción (auditoría §2.4): sin esto, cualquier visitante entraba
+  // como admin@nomina.local sin pasar por /login.
+  const autoLoginDev =
+    process.env.NODE_ENV !== "production" &&
+    process.env.NEXT_PUBLIC_AUTO_LOGIN_DEV === "true";
+
   useEffect(() => {
     if (!ready) return;
     if (!user) {
-      login("admin@nomina.local", "Admin123!").catch(() => {
-        const isPublic = pathname === "/login";
-        if (!isPublic) router.replace("/login");
-      });
+      if (autoLoginDev) {
+        login("admin@nomina.local", "Admin123!").catch(() => {
+          const isPublic = pathname === "/login";
+          if (!isPublic) router.replace("/login");
+        });
+        return;
+      }
+      const isPublic = pathname === "/login";
+      if (!isPublic) router.replace("/login");
       return;
     }
     const isPublic = pathname === "/login";
     if (user && isPublic) router.replace("/");
-  }, [ready, user, pathname, router, login]);
+  }, [ready, user, pathname, router, login, autoLoginDev]);
 
   const doLogout = useCallback(() => {
     localStorage.removeItem(STORAGE.access);

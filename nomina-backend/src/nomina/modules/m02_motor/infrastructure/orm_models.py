@@ -139,7 +139,7 @@ class DetalleLiquidacionModel(Base):
     periodo_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
     vinculacion_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
     liquidacion_id: Mapped[UUID] = mapped_column(
-        PgUUID(as_uuid=True), ForeignKey("liquidacion_empleado.id"), nullable=False
+        PgUUID(as_uuid=True), ForeignKey("liquidacion_empleado.id", ondelete="CASCADE"), nullable=False
     )
     codigo_concepto: Mapped[str] = mapped_column(String(80), nullable=False)
     nombre_concepto: Mapped[str] = mapped_column(String(200), nullable=False, default="")

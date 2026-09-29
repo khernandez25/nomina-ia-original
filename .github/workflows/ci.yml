@@ -61,6 +61,13 @@ jobs:
       - name: Alembic upgrade head
         run: PYTHONPATH=src python -m alembic upgrade head
 
+      - name: Alembic check (modelos ORM vs migraciones)
+        # Falla si hay un modelo SQLAlchemy con una tabla/columna que no
+        # tiene migracion aplicada (o viceversa). Este patron ya se coló 5
+        # veces en el proyecto sin que nada lo detectara (auditoría técnica
+        # §6/§9) — este paso es la mitigación pedida ahí.
+        run: PYTHONPATH=src python -m alembic check
+
       - name: Pytest (unit + integration)
         run: PYTHONPATH=src python -m pytest -q --tb=short
 

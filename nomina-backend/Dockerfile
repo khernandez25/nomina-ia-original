@@ -13,10 +13,12 @@ RUN pip install --no-cache-dir . python-multipart python-dateutil psycopg2-binar
 COPY alembic/ alembic/
 COPY alembic.ini .
 COPY scripts/ scripts/
+COPY entrypoint.sh .
+RUN chmod +x entrypoint.sh && sed -i 's/\r$//' entrypoint.sh
 
 ENV PYTHONPATH=src
 ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-CMD ["uvicorn", "nomina.bootstrap:app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]
+ENTRYPOINT ["./entrypoint.sh"]

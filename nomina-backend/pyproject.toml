@@ -18,8 +18,6 @@ dependencies = [
   "httpx>=0.27",
   "redis>=5.0",
   "reportlab>=4.1",
-  "boto3>=1.34",
-  "python-magic>=0.4.27",
   "Pillow>=10.0",
 ]
 

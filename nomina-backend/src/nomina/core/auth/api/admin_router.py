@@ -85,6 +85,31 @@ def create_router() -> APIRouter:
             created_at=r[7].isoformat() if r[7] else None,
         ) for r in rows]
 
+    @router.get("/me", response_model=UsuarioOut)
+    async def mi_perfil(
+        session: AsyncSession = Depends(_get_session),
+    ):
+        """Perfil del usuario autenticado (self-service, sin requerir permisos
+        de administracion). El frontend lo usa para mostrar nombre/email en
+        vez del UUID crudo del claim `sub` (auditoria §4b)."""
+        from ....core.tenant.domain.tenant_context import TenantContext
+        ctx = TenantContext.current()
+        if ctx is None or ctx.user_id is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No autenticado")
+
+        r = (await session.execute(text(
+            "SELECT id, email, nombre_completo, rol, tenant_id, activo, last_login_at, created_at "
+            "FROM users WHERE id = :id"
+        ), {"id": str(ctx.user_id)})).first()
+        if not r:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Usuario no encontrado")
+        return UsuarioOut(
+            id=r[0], email=r[1], nombre_completo=r[2], rol=r[3],
+            tenant_id=r[4], activo=r[5],
+            last_login_at=r[6].isoformat() if r[6] else None,
+            created_at=r[7].isoformat() if r[7] else None,
+        )
+
     @router.post("", response_model=UsuarioOut, status_code=status.HTTP_201_CREATED)
     async def crear_usuario(
         body: UsuarioIn,

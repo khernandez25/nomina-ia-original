@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, Search, FileText, Download, CheckCircle, AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, EmptyState, Input, SectionHeader } from "@/components/ui";
-import { api, fmtDate } from "@/lib/api";
+import { API_BASE, api, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Formacion {
@@ -68,7 +68,7 @@ export default function HojaVidaPage() {
   async function descargarPdf() {
     if (!personaId) return;
     try {
-      window.open(`${process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8765"}/api/v1/hoja-vida/${personaId}/pdf`, "_blank");
+      window.open(`${API_BASE}/api/v1/hoja-vida/${personaId}/pdf`, "_blank");
     } catch {
       setError("No se pudo generar el PDF");
     }

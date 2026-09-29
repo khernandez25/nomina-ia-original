@@ -24,6 +24,9 @@ services:
       - DATABASE_URL=postgresql+asyncpg://nomina:nomina@db:5432/nomina
       - AUTH_REQUIRED=1
       - CORS_ORIGINS=http://localhost:3000,http://${SERVER_IP:-localhost}:3000
+      - STORAGE_ROOT_PATH=/app/storage
+    volumes:
+      - storage_data:/app/storage
     depends_on:
       db:
         condition: service_healthy
@@ -41,3 +44,4 @@ services:
 
 volumes:
   pgdata:
+  storage_data:

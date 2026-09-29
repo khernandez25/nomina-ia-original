@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: infortributos/nomina-backend:dev
+    container_name: nomina-backend
+    ports:
+      - "16090:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://nomina:${NOMINA_DB_PASSWORD}@${NOMINA_DB_HOST:-99.0.4.14}:${NOMINA_DB_PORT:-5432}/nomina
+      AUTH_REQUIRED: "1"
+      CORS_ORIGINS: http://${SERVER_IP:-99.0.4.14}:16091
+      JWT_PRIVATE_KEY_PEM_B64: ${JWT_PRIVATE_KEY_PEM_B64}
+      JWT_PUBLIC_KEY_PEM_B64: ${JWT_PUBLIC_KEY_PEM_B64}
+      STORAGE_ROOT_PATH: ${STORAGE_ROOT_PATH:-/DATOS01/oracle/u04}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+    volumes:
+      # Bind-mount de host: sin esto, los archivos subidos (fotos, expedientes,
+      # certificados, comprobantes) viven en la capa de escritura efímera del
+      # contenedor y se pierden en cada redeploy (auditoría §5.2).
+      - ${STORAGE_ROOT_PATH:-/DATOS01/oracle/u04}:${STORAGE_ROOT_PATH:-/DATOS01/oracle/u04}
+    restart: unless-stopped

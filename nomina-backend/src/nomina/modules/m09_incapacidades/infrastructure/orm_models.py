@@ -18,7 +18,7 @@ class IncapacidadModel(Base):
     id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
     vinculacion_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
-    periodo_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
+    periodo_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
     tipo: Mapped[str] = mapped_column(String(25), nullable=False)
     fecha_inicio: Mapped[date] = mapped_column(Date, nullable=False)
     fecha_fin: Mapped[date] = mapped_column(Date, nullable=False)

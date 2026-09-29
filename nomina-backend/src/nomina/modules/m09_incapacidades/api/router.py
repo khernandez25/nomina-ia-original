@@ -38,7 +38,7 @@ class IncapacidadIn(BaseModel):
 class IncapacidadOut(BaseModel):
     id: UUID
     vinculacion_id: UUID
-    periodo_id: UUID
+    periodo_id: UUID | None = None
     tipo: TipoIncapacidad
     fecha_inicio: date
     fecha_fin: date

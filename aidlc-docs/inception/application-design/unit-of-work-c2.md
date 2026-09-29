@@ -1,5 +1,9 @@
 # Units of Work — Ciclo 2: Gestion Humana
 
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO en este documento
+> reflejan el diseño original. El storage real es filesystem local
+> (`STORAGE_ROOT_PATH`) — ver auditoría técnica §5.
+
 ## Decomposition Strategy
 
 **Architectural pattern**: Monolito Modular (extension del Ciclo 1). Cada Unit es un modulo Python con domain/application/infrastructure/api layers. 10 unidades agrupadas en 3 grupos de ejecucion.

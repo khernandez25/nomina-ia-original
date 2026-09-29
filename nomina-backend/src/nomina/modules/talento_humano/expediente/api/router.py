@@ -6,13 +6,14 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, UploadFile, File, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..application.expediente_service import ExpedienteService
 from ..domain.entities import TipoDocumento
 from ..infrastructure.repository import DocumentoRepository, VinculacionDocumentoRepository
-from .....core.storage.infrastructure.s3_storage import S3StorageService, FileValidationError
+from .....core.storage.infrastructure.local_storage import LocalStorageService, FileValidationError
 
 
 # ── Schemas ────────────────────────────────────────────────────────────
@@ -72,7 +73,7 @@ def _get_service(session: AsyncSession, tenant_id: UUID) -> ExpedienteService:
     return ExpedienteService(
         doc_repo=DocumentoRepository(session),
         vinc_repo=VinculacionDocumentoRepository(session),
-        storage=S3StorageService(),
+        storage=LocalStorageService(),
         tenant_id=tenant_id,
     )
 
@@ -145,10 +146,14 @@ def create_router() -> APIRouter:
     ):
         svc = _get_service(session, x_tenant_id)
         try:
-            url = await svc.obtener_url_descarga(documento_id)
+            content, content_type, filename = await svc.descargar_contenido(documento_id)
         except ValueError as e:
             raise HTTPException(status_code=404, detail=str(e))
-        return {"download_url": url}
+        return Response(
+            content=content,
+            media_type=content_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @router.delete("/expediente/documentos/{documento_id}", status_code=204)
     async def eliminar_documento(

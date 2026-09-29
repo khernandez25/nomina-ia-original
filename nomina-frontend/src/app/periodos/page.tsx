@@ -41,6 +41,9 @@ interface Periodo {
   estado: "ABIERTO" | "PRE_NOMINA" | "APROBADO" | "CERRADO";
 }
 
+interface Persona { id: string; cedula: string; nombres: string; apellidos: string; }
+interface Vinculacion { id: string; persona_id: string; }
+
 interface LiquidacionSnap {
   vinculacion_id: string;
   estado: string;
@@ -76,6 +79,8 @@ export default function PeriodosPage() {
   const [loading, setLoading] = useState(true);
   const [filtroEstado, setFiltroEstado] = useState<string>("TODOS");
   const [filtroTipo, setFiltroTipo] = useState<string>("TODOS");
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [vinculaciones, setVinculaciones] = useState<Vinculacion[]>([]);
 
   const tipoMap = useMemo(() => {
     const m: Record<string, TipoNomina> = {};
@@ -117,6 +122,20 @@ export default function PeriodosPage() {
   useEffect(() => {
     if (ready && user) load();
   }, [ready, user, load]);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    Promise.all([
+      api<Persona[]>("/api/v1/maestros/personas?limit=500"),
+      api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
+    ]).then(([ps, vs]) => { setPersonas(ps); setVinculaciones(vs); }).catch(() => {});
+  }, [ready, user]);
+
+  const empleadoOf = useCallback((vinculacionId: string) => {
+    const vinc = vinculaciones.find((v) => v.id === vinculacionId);
+    const p = vinc ? personas.find((pp) => pp.id === vinc.persona_id) : undefined;
+    return p ? `${p.nombres} ${p.apellidos} · ${p.cedula}` : vinculacionId.slice(0, 8);
+  }, [personas, vinculaciones]);
 
   const toggleExpand = async (periodoId: string) => {
     if (expanded === periodoId) {
@@ -393,9 +412,6 @@ export default function PeriodosPage() {
                                     {fmtDate(p.fecha_inicio)} –{" "}
                                     {fmtDate(p.fecha_fin)}
                                   </div>
-                                  <div className="text-[11px] text-ink-400 font-mono">
-                                    {p.id.slice(0, 8)}
-                                  </div>
                                 </div>
                                 <ArrowUpRight
                                   size={14}
@@ -484,6 +500,7 @@ export default function PeriodosPage() {
                                   <LiquidacionesPanel
                                     liquidaciones={liq}
                                     periodoId={p.id}
+                                    empleadoOf={empleadoOf}
                                   />
                                 ) : (
                                   <div className="flex items-center gap-3 text-sm text-ink-500">
@@ -525,9 +542,11 @@ export default function PeriodosPage() {
 function LiquidacionesPanel({
   liquidaciones,
   periodoId,
+  empleadoOf,
 }: {
   liquidaciones: LiquidacionSnap[];
   periodoId: string;
+  empleadoOf: (vinculacionId: string) => string;
 }) {
   const totalDev = liquidaciones.reduce(
     (a, l) => a + Number(l.total_devengos),
@@ -598,8 +617,8 @@ function LiquidacionesPanel({
           <tbody className="divide-y divide-cream-200">
             {liquidaciones.slice(0, 20).map((l) => (
               <tr key={l.vinculacion_id} className="hover:bg-cream-50">
-                <td className="px-3 py-1.5 font-mono text-ink-700">
-                  {l.vinculacion_id.slice(0, 8)}
+                <td className="px-3 py-1.5 text-ink-700">
+                  {empleadoOf(l.vinculacion_id)}
                 </td>
                 <td className="px-3 py-1.5">
                   <Badge

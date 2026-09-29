@@ -1,5 +1,9 @@
 # Code Generation Plan — Unit-G1S1: Hoja de Vida + Expediente + Storage
 
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO reflejan el
+> diseño original. El storage real es filesystem local (`STORAGE_ROOT_PATH`)
+> — ver auditoría técnica §5.
+
 ## Unit Context
 - **Stories**: HV-01..HV-08, EXP-01..EXP-05 (13 stories)
 - **Components**: C-STORAGE, C-HOJA-VIDA, C-EXPEDIENTE

@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 
 revision = "0027_g1s5_manuales_funciones"
-down_revision = "0026_g1s4_evaluacion_competencias"
+down_revision = "0026_g1s4_eval_competencias"
 branch_labels = None
 depends_on = None
 

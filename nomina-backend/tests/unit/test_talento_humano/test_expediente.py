@@ -53,25 +53,25 @@ class TestDocumentoExpediente:
 
 class TestStorageValidation:
     def test_validate_file_tipo_no_permitido(self):
-        from nomina.core.storage.infrastructure.s3_storage import S3StorageService, FileValidationError
-        svc = S3StorageService(s3_client=object())  # dummy client
+        from nomina.core.storage.infrastructure.local_storage import LocalStorageService, FileValidationError
+        svc = LocalStorageService()
         with pytest.raises(FileValidationError, match="no permitido"):
             svc.validate_file(b"data", "application/zip", ["application/pdf"], 10)
 
     def test_validate_file_tamano_excede(self):
-        from nomina.core.storage.infrastructure.s3_storage import S3StorageService, FileValidationError
-        svc = S3StorageService(s3_client=object())
+        from nomina.core.storage.infrastructure.local_storage import LocalStorageService, FileValidationError
+        svc = LocalStorageService()
         big_content = b"x" * (11 * 1024 * 1024)
         with pytest.raises(FileValidationError, match="tamaño máximo"):
             svc.validate_file(big_content, "application/pdf", ["application/pdf"], 10)
 
     def test_validate_file_ok(self):
-        from nomina.core.storage.infrastructure.s3_storage import S3StorageService
-        svc = S3StorageService(s3_client=object())
+        from nomina.core.storage.infrastructure.local_storage import LocalStorageService
+        svc = LocalStorageService()
         svc.validate_file(b"%PDF-test", "application/pdf", ["application/pdf"], 10)
 
     def test_validate_file_magic_bytes_mismatch(self):
-        from nomina.core.storage.infrastructure.s3_storage import S3StorageService, FileValidationError
-        svc = S3StorageService(s3_client=object())
+        from nomina.core.storage.infrastructure.local_storage import LocalStorageService, FileValidationError
+        svc = LocalStorageService()
         with pytest.raises(FileValidationError, match="no coincide"):
             svc.validate_file(b"NOT_A_PDF", "application/pdf", ["application/pdf"], 10)

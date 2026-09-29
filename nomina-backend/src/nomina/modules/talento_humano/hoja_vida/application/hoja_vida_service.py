@@ -151,7 +151,18 @@ class HojaVidaService:
         ext = "jpg" if content_type == "image/jpeg" else "png"
         key = f"{self._tenant_id}/fotos/{persona_id}.{ext}"
         await self._storage.upload_with_key(key, foto, content_type)
-        return await self._storage.generate_presigned_url(key)
+        # generate_presigned_url no produce una URL utilizable con
+        # almacenamiento local (auditoría técnica §5.1) — la foto se sirve
+        # directamente vía GET /hoja-vida/{persona_id}/foto.
+        return f"/api/v1/hoja-vida/{persona_id}/foto"
+
+    async def descargar_foto(self, persona_id: UUID) -> tuple[bytes | None, str]:
+        for ext, content_type in (("jpg", "image/jpeg"), ("png", "image/png")):
+            key = f"{self._tenant_id}/fotos/{persona_id}.{ext}"
+            content = await self._storage.download(key)
+            if content is not None:
+                return content, content_type
+        return None, "application/octet-stream"
 
     # ── Hoja de Vida Completa ──────────────────────────────────────
 
@@ -166,13 +177,15 @@ class HojaVidaService:
             self._certificacion.listar(persona_id),
         )
 
-        # Foto URL
+        # Foto URL — solo si el archivo realmente existe en storage; la foto
+        # se sirve vía GET /hoja-vida/{persona_id}/foto (ver descargar_foto).
         foto_url = None
         try:
             for ext in ("jpg", "png"):
                 key = f"{self._tenant_id}/fotos/{persona_id}.{ext}"
-                foto_url = await self._storage.generate_presigned_url(key)
-                break
+                if await self._storage.exists(key):
+                    foto_url = f"/api/v1/hoja-vida/{persona_id}/foto"
+                    break
         except Exception:
             foto_url = None
 

@@ -102,6 +102,19 @@ interface Sindicato {
   convencion_vigente: boolean;
 }
 
+interface CentroCosto {
+  id: string;
+  codigo: string;
+  nombre: string;
+  estado: string;
+}
+
+interface Sede {
+  id: string;
+  nombre: string;
+  ciudad: string | null;
+}
+
 interface TipoNomina {
   id: string;
   codigo: string;
@@ -198,13 +211,16 @@ export default function PersonaDetailPage() {
   const [sindicatos, setSindicatos] = useState<Sindicato[]>([]);
   const [tiposNomina, setTiposNomina] = useState<TipoNomina[]>([]);
   const [todasVinculaciones, setTodasVinculaciones] = useState<Vinculacion[]>([]);
+  const [todasPersonas, setTodasPersonas] = useState<Persona[]>([]);
+  const [centrosCosto, setCentrosCosto] = useState<CentroCosto[]>([]);
+  const [sedes, setSedes] = useState<Sede[]>([]);
   const [tab, setTab] = useState<Tab>("personal");
   const [error, setError] = useState<string | null>(null);
 
   const reload = async () => {
     setError(null);
     try {
-      const [p, vs, cs, ents, sinds, tipos, todas] = await Promise.all([
+      const [p, vs, cs, ents, sinds, tipos, todas, personas, centros, sedesList] = await Promise.all([
         api<Persona>(`/api/v1/maestros/personas/${params.id}`),
         api<Vinculacion[]>(`/api/v1/maestros/vinculaciones?persona_id=${params.id}`),
         api<Cargo[]>("/api/v1/maestros/cargos"),
@@ -212,6 +228,9 @@ export default function PersonaDetailPage() {
         api<Sindicato[]>("/api/v1/config/sindicatos"),
         api<TipoNomina[]>("/api/v1/config/tipos-nomina"),
         api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
+        api<Persona[]>("/api/v1/maestros/personas"),
+        api<CentroCosto[]>("/api/v1/centros-costo").catch(() => [] as CentroCosto[]),
+        api<Sede[]>("/api/v1/sedes").catch(() => [] as Sede[]),
       ]);
       setPersona(p);
       setVinculaciones(vs);
@@ -220,6 +239,9 @@ export default function PersonaDetailPage() {
       setSindicatos(sinds);
       setTiposNomina(tipos);
       setTodasVinculaciones(todas.filter((v) => v.persona_id !== params.id));
+      setTodasPersonas(personas);
+      setCentrosCosto(centros);
+      setSedes(sedesList);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Error cargando datos");
     }
@@ -353,6 +375,9 @@ export default function PersonaDetailPage() {
               sindicatos={sindicatos}
               tiposNomina={tiposNomina}
               jefes={todasVinculaciones}
+              personas={todasPersonas}
+              centrosCosto={centrosCosto}
+              sedes={sedes}
               onChange={reload}
               setError={setError}
             />
@@ -566,6 +591,9 @@ function LaboralTab({
   sindicatos,
   tiposNomina,
   jefes,
+  personas,
+  centrosCosto,
+  sedes,
   onChange,
   setError,
 }: {
@@ -576,6 +604,9 @@ function LaboralTab({
   sindicatos: Sindicato[];
   tiposNomina: TipoNomina[];
   jefes: Vinculacion[];
+  personas: Persona[];
+  centrosCosto: CentroCosto[];
+  sedes: Sede[];
   onChange: () => void;
   setError: (e: string | null) => void;
 }) {
@@ -613,6 +644,9 @@ function LaboralTab({
           sindicatos={sindicatos}
           tiposNomina={tiposNomina}
           jefes={jefes}
+          personas={personas}
+          centrosCosto={centrosCosto}
+          sedes={sedes}
           editing={editing ?? undefined}
           onCancel={() => { setShowForm(false); setEditing(null); }}
           onCreated={() => { setShowForm(false); setEditing(null); onChange(); }}
@@ -1310,7 +1344,7 @@ function IncapacidadesTab({ vincId, setError }: { vincId: string; setError: (e: 
   const [showForm, setShowForm] = useState(false);
   const load = async () => {
     try { setItems(await api<IncapacidadData[]>(`/api/v1/incapacidades?vinculacion_id=${vincId}`)); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
   useEffect(() => { load(); }, [vincId]);
 
@@ -1425,18 +1459,11 @@ function IncapacidadForm({
             if (file) {
               const uploadFd = new FormData();
               uploadFd.append("file", file);
-              const token = localStorage.getItem("nomina:access_token");
-              const res = await fetch(
-                `${process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8765"}/api/v1/incapacidades/${inc.id}/upload`,
-                {
-                  method: "POST",
-                  headers: { authorization: `Bearer ${token}` },
-                  body: uploadFd,
-                }
-              );
-              if (!res.ok) {
-                const err = await res.text();
-                setError(`Incapacidad creada pero error subiendo archivo: ${err}`);
+              try {
+                await api(`/api/v1/incapacidades/${inc.id}/upload`, { method: "POST", body: uploadFd });
+              } catch (uploadErr) {
+                const msg = uploadErr instanceof ApiError ? uploadErr.message : "error desconocido";
+                setError(`Incapacidad creada pero error subiendo archivo: ${msg}`);
               }
             }
             onCreated();
@@ -1653,11 +1680,11 @@ const EMBARGO_ESTADO_TONE: Record<string, "neutral" | "info" | "warn" | "success
 function EmbargosTab({ vincId, setError }: { vincId: string; setError: (e: string | null) => void }) {
   const [items, setItems] = useState<EmbargoData[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const load = async () => { try { setItems(await api<EmbargoData[]>(`/api/v1/embargos?vinculacion_id=${vincId}`)); } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); } };
+  const load = async () => { try { setItems(await api<EmbargoData[]>(`/api/v1/embargos?vinculacion_id=${vincId}`)); } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); } };
   useEffect(() => { load(); }, [vincId]);
 
   const cambiarEstado = async (id: string, estado: string) => {
-    try { await api(`/api/v1/embargos/${id}/estado`, { method: "PATCH", json: { estado } }); load(); } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    try { await api(`/api/v1/embargos/${id}/estado`, { method: "PATCH", json: { estado } }); load(); } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (
@@ -1681,7 +1708,7 @@ function EmbargosTab({ vincId, setError }: { vincId: string; setError: (e: strin
               fecha_auto: fd.get("fecha_auto"),
               oficio_digital_hash: fd.get("hash"),
             }}); setShowForm(false); load();
-          } catch (err) { setError(err instanceof ApiError ? err.message : "Error"); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          } catch (err) { setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo."); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <Select label="Categoría" name="categoria" options={[{ value: "ALIMENTOS_MENORES", label: "Alimentos menores" }, { value: "ALIMENTOS_OTROS", label: "Alimentos otros" }, { value: "COOPERATIVAS", label: "Cooperativas" }, { value: "ORDINARIO", label: "Ordinario" }]} />
             <Input label="Monto total" name="monto_total" type="number" required />
             <Input label="Cuota fija (opc)" name="cuota_fija" type="number" />
@@ -1758,11 +1785,11 @@ interface LibranzaData {
 function LibranzasTab({ vincId, setError }: { vincId: string; setError: (e: string | null) => void }) {
   const [items, setItems] = useState<LibranzaData[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const load = async () => { try { setItems(await api<LibranzaData[]>(`/api/v1/libranzas?vinculacion_id=${vincId}`)); } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); } };
+  const load = async () => { try { setItems(await api<LibranzaData[]>(`/api/v1/libranzas?vinculacion_id=${vincId}`)); } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); } };
   useEffect(() => { load(); }, [vincId]);
 
   const cambiarEstado = async (id: string, estado: string) => {
-    try { await api(`/api/v1/libranzas/${id}/estado`, { method: "PATCH", json: { estado } }); load(); } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    try { await api(`/api/v1/libranzas/${id}/estado`, { method: "PATCH", json: { estado } }); load(); } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (
@@ -1787,7 +1814,7 @@ function LibranzasTab({ vincId, setError }: { vincId: string; setError: (e: stri
               autorizacion_hash: fd.get("hash"),
               fecha_registro: new Date().toISOString().slice(0, 10),
             }}); setShowForm(false); load();
-          } catch (err) { setError(err instanceof ApiError ? err.message : "Error"); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          } catch (err) { setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo."); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <Input label="Operadora (nro.)" name="numero_operadora" required />
             <div className="md:col-span-2"><Input label="Nombre operadora" name="operadora_nombre" required /></div>
             <Select label="Tipo cuota" name="tipo_cuota" options={[{ value: "FIJA", label: "Fija" }, { value: "VARIABLE", label: "Variable" }]} />
@@ -1983,6 +2010,9 @@ function VinculacionForm({
   sindicatos,
   tiposNomina,
   jefes,
+  personas,
+  centrosCosto,
+  sedes,
   editing,
   onCreated,
   onCancel,
@@ -1994,6 +2024,9 @@ function VinculacionForm({
   sindicatos: Sindicato[];
   tiposNomina: TipoNomina[];
   jefes: Vinculacion[];
+  personas: Persona[];
+  centrosCosto: CentroCosto[];
+  sedes: Sede[];
   editing?: Vinculacion;
   onCreated: () => void;
   onCancel: () => void;
@@ -2143,8 +2176,38 @@ function VinculacionForm({
         <div>
           <SubHead>Logística y pago</SubHead>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Input label="Centro de costo" value={body.centro_costo} onChange={(e) => setBody({ ...body, centro_costo: e.target.value })} className="font-mono" />
-            <Input label="Sede" value={body.sede} onChange={(e) => setBody({ ...body, sede: e.target.value })} />
+            {centrosCosto.length > 0 ? (
+              <Select
+                label="Centro de costo"
+                value={body.centro_costo}
+                onChange={(e) => setBody({ ...body, centro_costo: e.target.value })}
+                options={[
+                  { value: "", label: "— Sin asignar —" },
+                  ...centrosCosto.map((c) => ({ value: c.codigo, label: `${c.codigo} · ${c.nombre}` })),
+                  ...(body.centro_costo && !centrosCosto.some((c) => c.codigo === body.centro_costo)
+                    ? [{ value: body.centro_costo, label: `${body.centro_costo} (no está en el catálogo)` }]
+                    : []),
+                ]}
+              />
+            ) : (
+              <Input label="Centro de costo" value={body.centro_costo} onChange={(e) => setBody({ ...body, centro_costo: e.target.value })} className="font-mono" hint="Sin catálogo disponible en /centros-costo — texto libre" />
+            )}
+            {sedes.length > 0 ? (
+              <Select
+                label="Sede"
+                value={body.sede}
+                onChange={(e) => setBody({ ...body, sede: e.target.value })}
+                options={[
+                  { value: "", label: "— Sin asignar —" },
+                  ...sedes.map((s) => ({ value: s.nombre, label: s.ciudad ? `${s.nombre} (${s.ciudad})` : s.nombre })),
+                  ...(body.sede && !sedes.some((s) => s.nombre === body.sede)
+                    ? [{ value: body.sede, label: `${body.sede} (no está en el catálogo)` }]
+                    : []),
+                ]}
+              />
+            ) : (
+              <Input label="Sede" value={body.sede} onChange={(e) => setBody({ ...body, sede: e.target.value })} hint="Sin catálogo disponible en /sedes — texto libre" />
+            )}
             <Input label="Antigüedad reconocida" type="date" value={body.fecha_antiguedad_reconocida} onChange={(e) => setBody({ ...body, fecha_antiguedad_reconocida: e.target.value })} />
             <Select
               label="Nómina a la que pertenece"
@@ -2182,10 +2245,12 @@ function VinculacionForm({
               onChange={(e) => setBody({ ...body, jefe_vinculacion_id: e.target.value })}
               options={[
                 { value: "", label: "— Sin jefe asignado —" },
-                ...jefes.map((j) => ({
-                  value: j.id,
-                  label: `${j.id.slice(0, 8)} · cargo ${j.cargo_id.slice(0, 8)} (${j.estado})`,
-                })),
+                ...jefes.map((j) => {
+                  const p = personas.find((pp) => pp.id === j.persona_id);
+                  const nombre = p ? `${p.nombres} ${p.apellidos}` : "(persona no encontrada)";
+                  const cargo = cargos.find((c) => c.id === j.cargo_id)?.denominacion ?? "sin cargo";
+                  return { value: j.id, label: `${nombre} · ${cargo} (${j.estado})` };
+                }),
               ]}
             />
           </div>
@@ -2339,7 +2404,7 @@ function VacacionesTab({ vincId, setError }: { vincId: string; setError: (e: str
         ]);
         setSaldo(s);
         setSolicitudes(sols.filter((x: SolicitudVac) => x.vinculacion_id === vincId));
-      } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+      } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
       finally { setLoading(false); }
     })();
   }, [vincId]);

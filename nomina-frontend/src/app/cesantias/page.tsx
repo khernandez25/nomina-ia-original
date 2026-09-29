@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Calculator } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button, Card, Input, SectionHeader } from "@/components/ui";
@@ -9,6 +9,8 @@ import { useAuth } from "@/lib/auth-context";
 
 interface Detalle { vinculacion_id: string; tipo: string; anio: number; dias_trabajados: number; salario_base: number; auxilio_transporte: number; valor_liquidado: number; estado: string; }
 interface Resultado { tipo: string; anio: number; total_empleados: number; total_liquidado: number; detalle: Detalle[]; }
+interface Vinculacion { id: string; persona_id: string; }
+interface Persona { id: string; nombres: string; apellidos: string; cedula: string; }
 
 export default function CesantiasPage() {
   const { ready, user } = useAuth();
@@ -16,6 +18,23 @@ export default function CesantiasPage() {
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [empleadoPorVinculacion, setEmpleadoPorVinculacion] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    Promise.all([
+      api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
+      api<Persona[]>("/api/v1/maestros/personas"),
+    ]).then(([vinculaciones, personas]) => {
+      const personasPorId = new Map(personas.map((p) => [p.id, p]));
+      const map: Record<string, string> = {};
+      for (const v of vinculaciones) {
+        const p = personasPorId.get(v.persona_id);
+        map[v.id] = p ? `${p.nombres} ${p.apellidos} · ${p.cedula}` : v.id.slice(0, 8);
+      }
+      setEmpleadoPorVinculacion(map);
+    }).catch(() => {});
+  }, [ready, user]);
 
   if (!ready || !user) return null;
 
@@ -26,7 +45,7 @@ export default function CesantiasPage() {
         method: "POST", json: { anio: Number(anio) },
       });
       setResultado(r);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
 
@@ -68,7 +87,7 @@ export default function CesantiasPage() {
               <tbody className="divide-y divide-cream-200">
                 {resultado.detalle.slice(0, 50).map(d => (
                   <tr key={d.vinculacion_id} className="hover:bg-cream-100/50">
-                    <td className="px-5 py-3 text-[10px] font-mono text-ink-500">{d.vinculacion_id.slice(0, 8)}</td>
+                    <td className="px-5 py-3 text-sm text-ink-900">{empleadoPorVinculacion[d.vinculacion_id] ?? d.vinculacion_id.slice(0, 8)}</td>
                     <td className="px-5 py-3 text-right font-mono text-sm num">{fmtCOP(d.salario_base)}</td>
                     <td className="px-5 py-3 text-right font-mono text-sm num">{fmtCOP(d.auxilio_transporte)}</td>
                     <td className="px-5 py-3 text-right font-mono text-sm">{d.dias_trabajados}</td>

@@ -42,7 +42,7 @@ export default function ConveniosPage() {
         api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
       ]);
       setConvenios(cs); setPersonas(ps); setVinculaciones(vs);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -54,6 +54,12 @@ export default function ConveniosPage() {
       c.nombre.toLowerCase().includes(q) || c.proveedor.toLowerCase().includes(q)
     );
   }, [convenios, busqueda]);
+
+  // Vinculaciones disponibles para suscribir (que no tengan suscripción activa)
+  const vincsDisponibles = useMemo(() => {
+    const activasIds = new Set(suscripciones.filter((s) => s.estado === "ACTIVA").map((s) => s.vinculacion_id));
+    return vinculaciones.filter((v) => !activasIds.has(v.id));
+  }, [vinculaciones, suscripciones]);
 
   if (!ready || !user) return null;
 
@@ -67,7 +73,7 @@ export default function ConveniosPage() {
     try {
       const subs = await api<Suscripcion[]>(`/api/v1/convenios/${convenioId}/suscripciones`);
       setSuscripciones(subs);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoadingSubs(false); }
   };
 
@@ -92,7 +98,7 @@ export default function ConveniosPage() {
       });
       setShowForm(false);
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const suscribir = async (fd: FormData) => {
@@ -108,7 +114,7 @@ export default function ConveniosPage() {
       setShowSuscribir(false);
       loadSuscripciones(selectedConvenio);
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const cancelarSuscripcion = async (subId: string) => {
@@ -120,23 +126,17 @@ export default function ConveniosPage() {
       });
       loadSuscripciones(selectedConvenio);
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const cambiarEstadoConvenio = async (id: string, estado: string) => {
     try {
       await api(`/api/v1/convenios/${id}`, { method: "PATCH", json: { estado } });
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const convSeleccionado = convenios.find((c) => c.id === selectedConvenio);
-
-  // Vinculaciones disponibles para suscribir (que no tengan suscripción activa)
-  const vincsDisponibles = useMemo(() => {
-    const activasIds = new Set(suscripciones.filter((s) => s.estado === "ACTIVA").map((s) => s.vinculacion_id));
-    return vinculaciones.filter((v) => !activasIds.has(v.id));
-  }, [vinculaciones, suscripciones]);
 
   return (
     <AppShell>

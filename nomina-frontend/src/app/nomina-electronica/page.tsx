@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FileText, Download } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, EmptyState, Select, SectionHeader } from "@/components/ui";
-import { api, API_BASE, ApiError, fmtCOP, fmtDate } from "@/lib/api";
+import { api, apiBlob, ApiError, fmtCOP, fmtDate, saveBlob } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Periodo { id: string; tipo: string; fecha_inicio: string; fecha_fin: string; estado: string; }
@@ -45,16 +45,15 @@ export default function NominaElectronicaPage() {
         method: "POST", json: { periodo_id: selectedPeriodo },
       });
       setDocumentos(docs);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setGenerating(false); }
   };
 
   const descargarXml = (vincId: string) => {
-    const token = localStorage.getItem("nomina:access_token");
-    const url = `${API_BASE}/api/v1/nomina-electronica/${selectedPeriodo}/${vincId}/xml`;
-    fetch(url, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "X-Tenant-Id": "00000000-0000-0000-0000-000000000001" } })
-      .then(r => r.blob())
-      .then(blob => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `NE_${vincId.slice(0,8)}.xml`; a.click(); });
+    apiBlob(`/api/v1/nomina-electronica/${selectedPeriodo}/${vincId}/xml`)
+      .then((res) => res.blob())
+      .then((blob) => saveBlob(blob, `NE_${vincId.slice(0, 8)}.xml`))
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Error descargando XML"));
   };
 
   return (

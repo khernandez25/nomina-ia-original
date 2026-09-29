@@ -4,11 +4,13 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Play, CheckCircle, AlertTriangle, Search, X, BarChart3, ListTree, CalendarRange, Download } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, EmptyState, SectionHeader } from "@/components/ui";
-import { api, API_BASE, ApiError, fmtCOP, fmtDate } from "@/lib/api";
+import { api, apiBlob, ApiError, fmtCOP, fmtDate, saveBlob } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Periodo { id: string; tipo_nomina_id: string; tipo: string; fecha_inicio: string; fecha_fin: string; estado: "ABIERTO" | "PRE_NOMINA"; }
 interface TipoNomina { id: string; codigo: string; nombre: string; periodicidad: string; }
+interface Persona { id: string; cedula: string; nombres: string; apellidos: string; }
+interface Vinculacion { id: string; persona_id: string; }
 interface Snapshot { vinculacion_id: string; cedula: string; nombres: string; apellidos: string; cargo: string; salario_base: number; conceptos: Record<string, number>; total_devengos: number; total_deducciones: number; neto: number; }
 interface PreNominaResult { periodo_id: string; estado: string; n_empleados: number; n_errores: number; total_devengos: number; total_deducciones: number; total_neto: number; conceptos_evaluados: string[]; snapshots: Snapshot[]; errores: { vinculacion_id: string; concepto: string; mensaje: string }[]; }
 
@@ -16,6 +18,8 @@ export default function PreNominaPage() {
   const { ready, user } = useAuth();
   const [periodos, setPeriodos] = useState<Periodo[]>([]);
   const [tiposNomina, setTiposNomina] = useState<TipoNomina[]>([]);
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [vinculaciones, setVinculaciones] = useState<Vinculacion[]>([]);
   const [selectedTipo, setSelectedTipo] = useState<string | null>(null);
   const [selectedPeriodo, setSelectedPeriodo] = useState<string | null>(null);
   const [result, setResult] = useState<PreNominaResult | null>(null);
@@ -31,9 +35,22 @@ export default function PreNominaPage() {
         api<TipoNomina[]>("/api/v1/config/tipos-nomina"),
       ]);
       setPeriodos(ps); setTiposNomina(ts);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
+  useEffect(() => {
+    if (!ready || !user) return;
+    Promise.all([
+      api<Persona[]>("/api/v1/maestros/personas?limit=500"),
+      api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
+    ]).then(([ps, vs]) => { setPersonas(ps); setVinculaciones(vs); }).catch(() => {});
+  }, [ready, user]);
+
+  const empleadoOf = (vinculacionId: string) => {
+    const vinc = vinculaciones.find((v) => v.id === vinculacionId);
+    const p = vinc ? personas.find((pp) => pp.id === vinc.persona_id) : undefined;
+    return p ? `${p.nombres} ${p.apellidos} · ${p.cedula}` : vinculacionId.slice(0, 8);
+  };
 
   // Tipos de nómina que tienen al menos un período disponible
   const tiposConPeriodos = useMemo(() => {
@@ -136,7 +153,7 @@ export default function PreNominaPage() {
                     <CalendarRange size={16} className="text-ink-400" />
                     <span className="font-display text-lg text-ink-900">{fmtDate(p.fecha_inicio)} → {fmtDate(p.fecha_fin)}</span>
                   </div>
-                  <div className="text-[10px] text-ink-400 font-mono mt-1">{p.tipo} · {p.id.slice(0, 8)}</div>
+                  <div className="text-[10px] text-ink-400 font-mono mt-1">{p.tipo}</div>
                 </button>
               );
             })}
@@ -180,16 +197,10 @@ export default function PreNominaPage() {
               size="sm"
               variant="secondary"
               onClick={() => {
-                const token = localStorage.getItem("nomina:access_token");
-                const url = `${API_BASE}/api/v1/periodos/${selectedPeriodo}/exportar-excel`;
-                fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-                  .then((r) => r.blob())
-                  .then((blob) => {
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob);
-                    a.download = `preliquidacion_${periodoObj?.fecha_inicio}_${periodoObj?.fecha_fin}.xlsx`;
-                    a.click();
-                  });
+                apiBlob(`/api/v1/periodos/${selectedPeriodo}/exportar-excel`)
+                  .then((res) => res.blob())
+                  .then((blob) => saveBlob(blob, `preliquidacion_${periodoObj?.fecha_inicio}_${periodoObj?.fecha_fin}.xlsx`))
+                  .catch((e) => setError(e instanceof ApiError ? e.message : "Error exportando a Excel"));
               }}
             >
               <Download size={14} /> Exportar Excel
@@ -216,7 +227,7 @@ export default function PreNominaPage() {
                 <span className="text-[11px] uppercase font-semibold">{result.errores.length} errores</span>
               </div>
               {result.errores.map((e, i) => (
-                <div key={i} className="text-xs text-ink-700 font-mono py-0.5">{e.vinculacion_id.slice(0, 8)} · {e.concepto}: {e.mensaje}</div>
+                <div key={i} className="text-xs text-ink-700 py-0.5"><span className="font-medium">{empleadoOf(e.vinculacion_id)}</span> · {e.concepto}: {e.mensaje}</div>
               ))}
             </Card>
           )}

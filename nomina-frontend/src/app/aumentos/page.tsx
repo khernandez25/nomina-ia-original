@@ -56,7 +56,7 @@ export default function AumentosPage() {
           api<Periodo[]>("/api/v1/periodos"),
         ]);
         setPersonas(ps); setVinculaciones(vs); setTiposNomina(tn); setPeriodos(pds);
-      } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+      } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
       finally { setLoading(false); }
     })();
   }, [ready, user]);
@@ -85,7 +85,7 @@ export default function AumentosPage() {
       });
       const p = personaDeVinc(vincId);
       setSuccess(`Aumento aplicado a ${p ? p.nombres + " " + p.apellidos : vincId}: ${fmtCOP(Number(anterior))} → ${fmtCOP(Number(nuevo))}`);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setApplying(false); }
   };
 
@@ -105,7 +105,7 @@ export default function AumentosPage() {
       });
       setResultMasivo(r);
       setSuccess(`Aumento masivo del ${porcentaje}% aplicado a ${r.total_empleados} empleados`);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setApplyingM(false); }
   };
 

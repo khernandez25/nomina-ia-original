@@ -20,18 +20,6 @@ services:
     ports:
       - "6379:6379"
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - miniodata:/data
-
   backend:
     build: ./nomina-backend
     ports:
@@ -42,18 +30,13 @@ services:
       - AUTH_REQUIRED=0
       - CORS_ORIGINS=http://localhost:3000,http://localhost:3001
       - JWT_SECRET_KEY=dev-secret-key-change-in-prod
-      - S3_BUCKET_NAME=nomina-dev-storage
-      - S3_REGION=us-east-1
-      - S3_PRESIGNED_URL_EXPIRATION=3600
-      - AWS_ACCESS_KEY_ID=minioadmin
-      - AWS_SECRET_ACCESS_KEY=minioadmin
-      - S3_ENDPOINT_URL=http://minio:9000
+      - STORAGE_ROOT_PATH=/DATOS01/oracle/u04
+    volumes:
+      - storage_data:/DATOS01/oracle/u04
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
-      minio:
         condition: service_started
     restart: unless-stopped
 
@@ -69,4 +52,4 @@ services:
 
 volumes:
   pgdata:
-  miniodata:
+  storage_data:

@@ -28,7 +28,7 @@ export default function RolesPage() {
         api<Permiso[]>("/api/v1/admin/permisos"),
       ]);
       setRoles(rs); setPermisos(ps);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -39,7 +39,7 @@ export default function RolesPage() {
     try {
       await api("/api/v1/admin/roles", { method: "POST", json: { nombre: fd.get("nombre"), descripcion: fd.get("descripcion") || "" } });
       setShowForm(false); load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const selectRol = (rolId: string) => {
@@ -62,13 +62,13 @@ export default function RolesPage() {
       const permiso_ids = permisos.filter(p => editPermisos.has(p.codigo)).map(p => p.id);
       await api(`/api/v1/admin/roles/${selectedRol}/permisos`, { method: "PUT", json: { permiso_ids } });
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setSaving(false); }
   };
 
   const eliminar = async (id: string) => {
     try { await api(`/api/v1/admin/roles/${id}`, { method: "DELETE" }); load(); setSelectedRol(null); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   // Agrupar permisos por módulo

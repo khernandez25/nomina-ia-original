@@ -11,6 +11,17 @@ interface Usuario { id: string; email: string; nombre_completo: string; rol: str
 interface Rol { id: string; nombre: string; descripcion: string; permisos: string[]; }
 interface UsuarioRoles { usuario_id: string; roles: Rol[]; }
 
+const ROLES_SISTEMA = [
+  { value: "EMPLEADO", label: "Empleado" },
+  { value: "AUXILIAR", label: "Auxiliar" },
+  { value: "AUDITOR", label: "Auditor" },
+  { value: "DIRECTIVO", label: "Directivo" },
+  { value: "AUTORIZADOR", label: "Autorizador" },
+  { value: "JEFE_NOMINA", label: "Jefe de nomina" },
+  { value: "ADMIN", label: "Admin" },
+  { value: "SUPER_ADMIN", label: "Super admin" },
+];
+
 export default function UsuariosPage() {
   const { ready, user } = useAuth();
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -39,7 +50,7 @@ export default function UsuariosPage() {
         } catch { cache[u.id] = []; }
       }
       setUserRolesCache(cache);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -53,7 +64,7 @@ export default function UsuariosPage() {
         nombre_completo: fd.get("nombre_completo"), rol: fd.get("rol") || "EMPLEADO",
       }});
       setShowForm(false); load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const abrirEditRoles = async (uid: string) => {
@@ -71,7 +82,7 @@ export default function UsuariosPage() {
       });
       setEditRoles(null);
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const toggleRol = (rolId: string) => {
@@ -84,12 +95,12 @@ export default function UsuariosPage() {
     try {
       await api(`/api/v1/admin/usuarios/${id}/reset-password`, { method: "POST", json: { nueva_password: pw } });
       setShowResetPw(null);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const desactivar = async (id: string) => {
     try { await api(`/api/v1/admin/usuarios/${id}`, { method: "DELETE" }); load(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (
@@ -106,6 +117,7 @@ export default function UsuariosPage() {
             <Input label="Nombre completo" name="nombre_completo" required />
             <Input label="Email" name="email" type="email" required />
             <Input label="Password" name="password" type="password" required />
+            <Select label="Rol" name="rol" required defaultValue="EMPLEADO" options={ROLES_SISTEMA} />
             <div className="md:col-span-3 flex gap-3"><Button type="submit">Crear usuario</Button><Button type="button" variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button></div>
           </form>
         </Card>

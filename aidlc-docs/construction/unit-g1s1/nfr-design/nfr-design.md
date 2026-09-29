@@ -1,6 +1,10 @@
 # NFR Design — Unit-G1S1: Hoja de Vida + Expediente + Storage
 
-## NFR Pattern: S3 Storage Integration
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO reflejan el
+> diseño original. El storage real es filesystem local (`LocalStorageService`,
+> `STORAGE_ROOT_PATH`) — ver auditoría técnica §5.
+
+## NFR Pattern: S3 Storage Integration (diseño original)
 
 ### StorageService Design
 ```python

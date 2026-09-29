@@ -141,13 +141,12 @@ export default function IncapacidadesPage() {
     }
     const fd = new FormData();
     fd.append("file", file);
-    const token = localStorage.getItem("nomina:access_token");
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8765"}/api/v1/incapacidades/${incId}/upload`,
-      { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd }
-    );
-    if (res.ok) load();
-    else setError("Error subiendo documento");
+    try {
+      await api(`/api/v1/incapacidades/${incId}/upload`, { method: "POST", body: fd });
+      load();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Error subiendo documento");
+    }
   };
 
   return (
@@ -180,7 +179,7 @@ export default function IncapacidadesPage() {
               const fileInput = (e.currentTarget.querySelector('input[type=file]') as HTMLInputElement);
               if (fileInput?.files?.[0]) await uploadDoc(inc.id, fileInput.files[0]);
               setShowForm(false); load();
-            } catch (err) { setError(err instanceof ApiError ? err.message : "Error"); }
+            } catch (err) { setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
           }} className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <Input label="Vinculacion ID" name="vinculacion_id" required className="font-mono text-xs" />
             <Select label="Periodo de liquidacion" name="periodo_id" required options={[
@@ -300,7 +299,7 @@ export default function IncapacidadesPage() {
                     try {
                       const r = await api<ValidacionResult>(`/api/v1/incapacidades/${inc.id}/validar-documento`, { method: "POST" });
                       setValidaciones((c) => ({ ...c, [inc.id]: r }));
-                    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+                    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
                   }}>
                     Validar documento
                   </Button>

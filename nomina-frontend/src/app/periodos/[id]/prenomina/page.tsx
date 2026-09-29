@@ -9,6 +9,9 @@ import { Badge, Button, Card, SectionHeader } from "@/components/ui";
 import { api, ApiError, fmtCOP } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
+interface Persona { id: string; cedula: string; nombres: string; apellidos: string; }
+interface VinculacionRef { id: string; persona_id: string; }
+
 interface Snapshot {
   vinculacion_id: string;
   cedula: string;
@@ -50,6 +53,22 @@ export default function PreNominaPage() {
   const [error, setError] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [detalle, setDetalle] = useState<string | null>(null);
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [vinculaciones, setVinculaciones] = useState<VinculacionRef[]>([]);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    Promise.all([
+      api<Persona[]>("/api/v1/maestros/personas?limit=500"),
+      api<VinculacionRef[]>("/api/v1/maestros/vinculaciones"),
+    ]).then(([ps, vs]) => { setPersonas(ps); setVinculaciones(vs); }).catch(() => {});
+  }, [ready, user]);
+
+  const empleadoOf = (vinculacionId: string) => {
+    const vinc = vinculaciones.find((v) => v.id === vinculacionId);
+    const p = vinc ? personas.find((pp) => pp.id === vinc.persona_id) : undefined;
+    return p ? `${p.nombres} ${p.apellidos} · ${p.cedula}` : vinculacionId.slice(0, 8);
+  };
 
   if (!ready || !user) return null;
 
@@ -82,7 +101,7 @@ export default function PreNominaPage() {
       </Link>
 
       <SectionHeader
-        eyebrow={`Período ${params.id.slice(0, 8)}`}
+        eyebrow="Período seleccionado"
         title={<>Pre-liquidación<br /><span className="italic text-terracotta-600">de nómina</span></>}
         description="Ejecuta el motor de conceptos para todos los empleados activos del tipo de nómina. Calcula devengados, deducciones y neto por empleado."
         action={
@@ -147,8 +166,8 @@ export default function PreNominaPage() {
                 <span className="text-[11px] uppercase tracking-[0.14em] font-semibold">{result.errores.length} errores de cálculo</span>
               </div>
               {result.errores.map((e, i) => (
-                <div key={i} className="text-xs text-ink-700 font-mono py-1">
-                  Vinc. {e.vinculacion_id.slice(0, 8)} · {e.concepto}: {e.mensaje}
+                <div key={i} className="text-xs text-ink-700 py-1">
+                  <span className="font-medium">{empleadoOf(e.vinculacion_id)}</span> · {e.concepto}: {e.mensaje}
                 </div>
               ))}
             </Card>
@@ -194,13 +213,19 @@ export default function PreNominaPage() {
                       <td className="px-4 py-3 text-right font-mono text-sm text-jade-600 num">{fmtCOP(s.total_devengos)}</td>
                       <td className="px-4 py-3 text-right font-mono text-sm text-terracotta-600 num">{fmtCOP(s.total_deducciones)}</td>
                       <td className="px-4 py-3 text-right font-mono text-sm font-semibold text-ink-900 num">{fmtCOP(s.neto)}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         <button
                           onClick={() => setDetalle(detalle === s.vinculacion_id ? null : s.vinculacion_id)}
-                          className="text-[10px] text-terracotta-600 underline"
+                          className="text-[10px] text-terracotta-600 underline mr-3"
                         >
                           {detalle === s.vinculacion_id ? "Cerrar" : "Detalle"}
                         </button>
+                        <Link
+                          href={`/periodos/${params.id}/prenomina/${s.vinculacion_id}/desprendible`}
+                          className="text-[10px] text-ink-500 underline"
+                        >
+                          Desprendible
+                        </Link>
                       </td>
                     </tr>
                     {detalle === s.vinculacion_id && (

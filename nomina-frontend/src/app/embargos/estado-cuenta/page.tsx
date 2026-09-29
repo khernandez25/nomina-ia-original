@@ -46,7 +46,7 @@ export default function EstadoCuentaEmbargoPage() {
           api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
         ]);
         setPersonas(ps); setVinculaciones(vs);
-      } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+      } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
       finally { setLoading(false); }
     })();
   }, [ready, user]);
@@ -71,7 +71,7 @@ export default function EstadoCuentaEmbargoPage() {
       }
       setEmbargosEmpleado(all);
       setPaso("embargo");
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoadingEmbargos(false); }
   };
 
@@ -81,7 +81,7 @@ export default function EstadoCuentaEmbargoPage() {
       const ec = await api<EstadoCuenta>(`/api/v1/embargos/${embargo.id}/estado-cuenta`);
       setEstadoCuenta(ec);
       setPaso("detalle");
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoadingEC(false); }
   };
 

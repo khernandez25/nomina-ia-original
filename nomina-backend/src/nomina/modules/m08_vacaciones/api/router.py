@@ -260,7 +260,7 @@ def create_router() -> APIRouter:
         solicitud_id: UUID,
         session: AsyncSession = Depends(_get_session),
         tenant_id: UUID = Depends(_get_tenant_id),
-    ) -> None:
+    ):
         repo = VacacionesRepository(session, tenant_id)
         row = await repo.get_solicitud(solicitud_id)
         if row is None:

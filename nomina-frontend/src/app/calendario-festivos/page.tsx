@@ -20,6 +20,7 @@ export default function CalendarioFestivosPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [body, setBody] = useState({ fecha: "", nombre: "", tipo: "NACIONAL" });
 
   const load = async (y: number) => {
     setLoading(true); setError(null);
@@ -30,8 +31,6 @@ export default function CalendarioFestivosPage() {
 
   useEffect(() => { if (ready && user) load(anio); }, [ready, user, anio]);
   if (!ready || !user) return null;
-
-  const [body, setBody] = useState({ fecha: "", nombre: "", tipo: "NACIONAL" });
 
   const crear = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);

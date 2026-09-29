@@ -1,6 +1,7 @@
 """Integration tests — Cycle 2 business flows.
 
-Requires PostgreSQL + S3/MinIO with migrations applied.
+Requires PostgreSQL with migrations applied. Storage is local filesystem
+(STORAGE_ROOT_PATH), no S3/MinIO dependency.
 Run with: pytest tests/integration/test_c2_flows.py -v -m integration
 """
 from __future__ import annotations

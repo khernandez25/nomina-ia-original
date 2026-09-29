@@ -38,6 +38,18 @@ class UsuarioRolesOut(BaseModel):
     roles: list[RolOut]
 
 
+class MisPermisosOut(BaseModel):
+    """Permisos efectivos del usuario autenticado.
+
+    ``acceso_total=True`` para SUPER_ADMIN/ADMIN (bypass explícito, igual que
+    el resto del backend hoy) — el frontend no debe filtrar el menú en ese
+    caso. Para el resto, ``permisos`` es la unión de los códigos de permiso
+    de todos los roles RBAC activos asignados al usuario.
+    """
+    acceso_total: bool
+    permisos: list[str]
+
+
 async def _get_session() -> AsyncSession:
     raise NotImplementedError
 
@@ -53,6 +65,30 @@ async def _get_tenant_id(x_tenant_id: str | None = Header(default=None)) -> UUID
 
 def create_router() -> APIRouter:
     router = APIRouter(tags=["roles y permisos"])
+
+    # === Permisos efectivos del usuario autenticado ===
+
+    @router.get("/admin/mis-permisos", response_model=MisPermisosOut)
+    async def mis_permisos(
+        session: AsyncSession = Depends(_get_session),
+    ):
+        from ....core.tenant.domain.tenant_context import TenantContext
+        ctx = TenantContext.current()
+        if ctx is None or ctx.user_id is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No autenticado")
+
+        if ctx.rol in ("SUPER_ADMIN", "ADMIN"):
+            return MisPermisosOut(acceso_total=True, permisos=[])
+
+        rows = (await session.execute(text("""
+            SELECT DISTINCT p.codigo
+            FROM usuario_rol ur
+            JOIN rol r ON r.id = ur.rol_id AND r.activo
+            JOIN rol_permiso rp ON rp.rol_id = r.id
+            JOIN permiso p ON p.id = rp.permiso_id
+            WHERE ur.usuario_id = :uid
+        """), {"uid": str(ctx.user_id)})).all()
+        return MisPermisosOut(acceso_total=False, permisos=[r[0] for r in rows])
 
     # === Permisos (solo lectura — se pre-cargan) ===
 

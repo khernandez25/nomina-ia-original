@@ -126,6 +126,7 @@ async def test_incapacidad_crear_y_liquidar(client_factory):
     async with client_factory(TENANT_A) as c:
         body = {
             "vinculacion_id": str(uuid4()),
+            "periodo_id": str(uuid4()),
             "tipo": "ENFERMEDAD_GENERAL",
             "fecha_inicio": "2026-04-01",
             "fecha_fin": "2026-04-05",  # 5 días
@@ -151,6 +152,7 @@ async def test_incapacidad_ibc_invalido(client_factory):
     async with client_factory(TENANT_A) as c:
         body = {
             "vinculacion_id": str(uuid4()),
+            "periodo_id": str(uuid4()),
             "tipo": "ENFERMEDAD_GENERAL",
             "fecha_inicio": "2026-04-10",
             "fecha_fin": "2026-04-12",

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button, Card, SectionHeader, Badge, Input } from "@/components/ui";
-import { api, ApiError, API_BASE, fmtDate } from "@/lib/api";
+import { api, apiBlob, ApiError, fmtDate, saveBlob } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 interface Persona {
@@ -44,43 +44,9 @@ const DEFAULT_EMPRESA = {
   representante_legal: "Juan Representante",
 };
 
-function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("nomina:access_token");
-}
-
 async function downloadPdf(endpoint: string, filename: string, body: Record<string, unknown>) {
-  const token = getToken();
-  const h: Record<string, string> = { "content-type": "application/json" };
-  if (token) h["authorization"] = `Bearer ${token}`;
-
-  const res = await fetch(`${API_BASE}${endpoint}`, {
-    method: "POST",
-    headers: h,
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    let detail: string;
-    try {
-      const parsed = JSON.parse(text);
-      detail = parsed.detail ?? `HTTP ${res.status}`;
-    } catch {
-      detail = text || `HTTP ${res.status}`;
-    }
-    throw new Error(detail);
-  }
-
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const res = await apiBlob(endpoint, { method: "POST", json: body });
+  saveBlob(await res.blob(), filename);
 }
 
 export default function DocumentosPage() {
@@ -111,6 +77,16 @@ export default function DocumentosPage() {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!ready || !user) return;
+    // Precargar datos institucionales reales en vez de dejar los valores de
+    // ejemplo (auditoría §8) — si el usuario nunca configuró /entidad, se
+    // queda con DEFAULT_EMPRESA y sigue pudiendo editarlo a mano.
+    api<typeof DEFAULT_EMPRESA>("/api/v1/entidad")
+      .then((e) => setEmpresa({ nit: e.nit, razon_social: e.razon_social, representante_legal: e.representante_legal }))
+      .catch(() => {});
+  }, [ready, user]);
 
   useEffect(() => {
     if (ready && user) load();

@@ -215,9 +215,12 @@
 ### CONSTRUCTION PHASE (Cycle 2)
 - [x] **Unit-G1S1** — Hoja de Vida + Expediente Digital + Storage (13 stories) — COMPLETE
   - [x] Functional Design — 7 entities, 14 BRs, 12 BLMs
-  - [x] NFR Requirements — S3 SSE, PII protection, SECURITY 15/15
-  - [x] NFR Design — S3 integration, parallel queries, rate limiting
-  - [x] Infrastructure Design — S3 bucket, migration 0023 (8 tables, RLS)
+  - [x] NFR Requirements — S3 SSE (diseño original), PII protection, SECURITY 15/15
+  - [x] NFR Design — S3 integration (diseño original), parallel queries, rate limiting
+  - [x] Infrastructure Design — S3 bucket (diseño original), migration 0023 (8 tables, RLS)
+  - NOTA (post-auditoría técnica): el almacenamiento se migró de S3/MinIO a
+    filesystem local (`LocalStorageService`, `STORAGE_ROOT_PATH`). Ver §5 de
+    la auditoría — no queda cliente MinIO/boto3 ni variables S3_*/MINIO_* activas.
   - [x] Code Generation — 20+ files, 30+ endpoints, 24 tests, 13/13 stories
 - [x] **Unit-G1S2** — Situaciones Administrativas (7 stories) — COMPLETE
   - [x] Functional Design + NFR + Infra + Code — state machine (5 states), 8 tipos, Decreto 1083/2015, impacto nómina, alertas. Migration 0024. 18 tests.
@@ -236,7 +239,7 @@
 
 ### OPERATIONS PHASE (Cycle 2)
 - [x] Frontend — 11 páginas Next.js (Gestión Humana + Evaluación + Estructura)
-- [x] Docker — docker-compose.yml con PostgreSQL 17 + Redis 7 + MinIO (S3 local) + backend + frontend
+- [x] Docker — docker-compose.yml con PostgreSQL 17 + Redis 7 + backend + frontend. Almacenamiento de documentos: filesystem local vía `STORAGE_ROOT_PATH` (no MinIO/S3), con bind-mount persistente declarado en `volumes:`.
 - [x] Integration Tests — RLS isolation (42 tablas), business flows (evaluación, calendario, selección)
 - [x] Stubs → Real — Reportes con SQL, dashboard TH KPIs, medios magnéticos 2276
 

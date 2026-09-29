@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Plus, AlertTriangle, Clock, CheckCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Clock, Search } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Badge, Button, Card, EmptyState, Input, Select, SectionHeader } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, SectionHeader } from "@/components/ui";
 import { api, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+
+interface Persona { id: string; cedula: string; tipo_documento: string; nombres: string; apellidos: string; }
+interface Vinculacion { id: string; persona_id: string; estado: string; }
 
 interface Situacion {
   id: string;
@@ -48,11 +51,15 @@ const ESTADO_TONE: Record<string, "neutral" | "info" | "warn" | "success" | "dan
 };
 
 export default function SituacionesAdminPage() {
-  const { user } = useAuth();
+  const { ready, user } = useAuth();
   const [alertas, setAlertas] = useState<Alerta[]>([]);
-  const [vinculacionId, setVinculacionId] = useState("");
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [vinculaciones, setVinculaciones] = useState<Vinculacion[]>([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [seleccionado, setSeleccionado] = useState<Persona | null>(null);
   const [situaciones, setSituaciones] = useState<Situacion[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api<Alerta[]>("/api/v1/situaciones-administrativas/alertas?dias=15")
@@ -60,10 +67,23 @@ export default function SituacionesAdminPage() {
       .catch(() => {});
   }, []);
 
-  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!ready || !user) return;
+    Promise.all([
+      api<Persona[]>("/api/v1/maestros/personas?limit=500"),
+      api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
+    ]).then(([ps, vs]) => { setPersonas(ps); setVinculaciones(vs); }).catch(() => {});
+  }, [ready, user]);
 
-  async function buscar() {
-    if (!vinculacionId) return;
+  const resultados = useMemo(() => {
+    if (!busqueda.trim()) return [];
+    const q = busqueda.toLowerCase();
+    return personas
+      .filter((p) => p.cedula.toLowerCase().includes(q) || `${p.nombres} ${p.apellidos}`.toLowerCase().includes(q))
+      .slice(0, 10);
+  }, [busqueda, personas]);
+
+  async function buscar(vinculacionId: string) {
     setLoading(true);
     setError("");
     try {
@@ -74,6 +94,19 @@ export default function SituacionesAdminPage() {
       setSituaciones([]);
     } finally { setLoading(false); }
   }
+
+  const seleccionarPersona = (persona: Persona) => {
+    const vinc = vinculaciones.find((v) => v.persona_id === persona.id && v.estado !== "RETIRADA")
+      ?? vinculaciones.find((v) => v.persona_id === persona.id);
+    if (!vinc) {
+      setError("Esta persona no tiene vinculación registrada");
+      return;
+    }
+    setSeleccionado(persona);
+    setBusqueda("");
+    setError("");
+    buscar(vinc.id);
+  };
 
   return (
     <AppShell>
@@ -95,10 +128,38 @@ export default function SituacionesAdminPage() {
         </Card>
       )}
 
-      <div className="flex gap-3 mb-6">
-        <Input placeholder="ID vinculación..." value={vinculacionId} onChange={(e) => setVinculacionId(e.target.value)} data-testid="sit-admin-vinc-input" aria-label="ID de vinculación" />
-        <Button onClick={buscar} loading={loading} data-testid="sit-admin-buscar-btn">Buscar</Button>
-      </div>
+      <Card className="p-6 mb-6">
+        <div className="relative">
+          <Input
+            label="Buscar empleado"
+            placeholder="Cédula o nombre del empleado..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            data-testid="sit-admin-vinc-input"
+          />
+          <Search size={16} className="absolute right-3 top-[34px] text-ink-400 pointer-events-none" />
+        </div>
+        {resultados.length > 0 && (
+          <div className="mt-2 border border-cream-300 max-h-60 overflow-y-auto">
+            {resultados.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => seleccionarPersona(p)}
+                className="w-full text-left px-4 py-3 hover:bg-cream-100 transition-colors border-b border-cream-200 last:border-0"
+                data-testid="sit-admin-buscar-btn"
+              >
+                <div className="text-sm font-medium text-ink-900">{p.nombres} {p.apellidos}</div>
+                <div className="text-xs text-ink-500 font-mono">{p.tipo_documento} {p.cedula}</div>
+              </button>
+            ))}
+          </div>
+        )}
+        {seleccionado && (
+          <div className="mt-3 px-4 py-3 bg-cream-100 text-sm text-ink-900 font-medium">
+            {seleccionado.nombres} {seleccionado.apellidos}
+          </div>
+        )}
+      </Card>
 
       {error && <p className="text-red-500 mb-4" role="alert">{error}</p>}
 
@@ -132,7 +193,7 @@ export default function SituacionesAdminPage() {
         </table>
         </div>
       ) : (
-        !loading && <EmptyState icon={Clock} title="Sin situaciones" description="Busque por ID de vinculación" />
+        !loading && <EmptyState icon={Clock} title="Sin situaciones" description="Busque un empleado por cédula o nombre" />
       )}
     </AppShell>
   );

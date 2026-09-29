@@ -1,5 +1,10 @@
 # Build and Test Summary — Ciclo 2: Gestión Humana
 
+> **NOTA (post-auditoría técnica)**: este resumen describe el diseño original
+> con S3/MinIO. El almacenamiento se migró después a filesystem local
+> (`LocalStorageService`, `STORAGE_ROOT_PATH`) — no hay S3, boto3, SSE ni
+> lifecycle policy activos. Ver auditoría técnica §5.
+
 ## Construction Phase Results
 
 ### Code Metrics

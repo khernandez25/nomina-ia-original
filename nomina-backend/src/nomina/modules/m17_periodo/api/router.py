@@ -1120,17 +1120,30 @@ def create_router() -> APIRouter:
             k = str(lib.vinculacion_id)
             libranzas_por_vinc[k] = libranzas_por_vinc.get(k, Decimal("0")) + (lib.valor_cuota or Decimal("0"))
 
-        # Cargar embargos activos por vinculación
+        # Cargar embargos activos por vinculación (agrupados: el monto real se
+        # calcula más abajo con EmbargoService.calcular_plan, que aplica los
+        # topes legales — RF-11 — en vez de sumar cuota_mensual_fija a ciegas)
         stmt_emb = select(EmbargoModel).where(
             EmbargoModel.tenant_id == tenant_id,
             EmbargoModel.vinculacion_id.in_(vinc_ids),
             EmbargoModel.estado == "ACTIVO",
         )
         embargos_rows = (await session.execute(stmt_emb)).scalars().all()
-        embargos_por_vinc: dict[str, Decimal] = {}
+        # Extraer valores escalares ya (no conservar objetos ORM): más abajo el
+        # DELETE + expire_all() de liquidacion_empleado deja estas instancias
+        # expiradas, y releer sus atributos entonces dispara un lazy-load
+        # síncrono que revienta fuera del greenlet async (MissingGreenlet).
+        embargos_rows_por_vinc: dict[str, list] = {}
         for emb in embargos_rows:
-            k = str(emb.vinculacion_id)
-            embargos_por_vinc[k] = embargos_por_vinc.get(k, Decimal("0")) + (emb.cuota_mensual_fija or Decimal("0"))
+            embargos_rows_por_vinc.setdefault(str(emb.vinculacion_id), []).append({
+                "id": emb.id, "tenant_id": emb.tenant_id, "vinculacion_id": emb.vinculacion_id,
+                "categoria": emb.categoria, "monto_total": emb.monto_total,
+                "cuota_mensual_fija": emb.cuota_mensual_fija, "cuenta_judicial": emb.cuenta_judicial,
+                "numero_proceso": emb.numero_proceso, "despacho": emb.despacho,
+                "fecha_auto": emb.fecha_auto, "fecha_notificacion": emb.fecha_notificacion,
+                "oficio_digital_hash": emb.oficio_digital_hash,
+                "estado": emb.estado, "monto_pagado": emb.monto_pagado,
+            })
 
         # Cargar retroactivos pendientes para este periodo
         from ...m21_aumentos.infrastructure.orm import RetroactivoPendienteModel, RetroactivoRepository
@@ -1149,15 +1162,12 @@ def create_router() -> APIRouter:
             retros_a_liquidar.append(r.id)
 
         # Guardar deducciones/devengos extra por vinculación para inyectar post-motor
+        # (embargos NO van aquí: se calculan después de tener total_devengos por
+        # snapshot, porque el tope legal depende del salario ya liquidado)
         deducciones_extra: dict[str, dict[str, Decimal]] = {}
         devengos_extra: dict[str, dict[str, Decimal]] = {}
-        for vid_str in set(list(libranzas_por_vinc.keys()) + list(embargos_por_vinc.keys())):
-            d: dict[str, Decimal] = {}
-            if vid_str in libranzas_por_vinc:
-                d["LIBRANZA"] = libranzas_por_vinc[vid_str]
-            if vid_str in embargos_por_vinc:
-                d["EMBARGO"] = embargos_por_vinc[vid_str]
-            deducciones_extra[vid_str] = d
+        for vid_str, monto in libranzas_por_vinc.items():
+            deducciones_extra.setdefault(vid_str, {})["LIBRANZA"] = monto
         for vid_str, monto in retroactivos_por_vinc.items():
             devengos_extra.setdefault(vid_str, {})["RETROACTIVO"] = monto
         for vid_str, monto in intereses_ces_por_vinc.items():
@@ -1252,6 +1262,44 @@ def create_router() -> APIRouter:
                 snap.total_deducciones += ret_result.retencion
                 snap.neto -= ret_result.retencion
 
+        # Calcular embargos con topes legales (RF-11 — CST art. 154-156):
+        # 50% del salario para alimentos/cooperativas, 20% del excedente sobre
+        # SMLMV para ordinario, con prelación entre categorías. Antes esto se
+        # aplicaba sumando cuota_mensual_fija sin tope (confirmado con datos
+        # reales: un embargo de alimentos de $8.000.000 sobre un salario de
+        # $12.919.932 se descontaba completo, muy por encima del 50% legal).
+        from ...m11_embargos.application.embargo_service import EmbargoService
+        from ...m11_embargos.domain.embargo import (
+            Embargo as _Embargo, AutoJudicial as _AutoJudicial,
+            CategoriaEmbargo as _CategoriaEmbargo, EstadoEmbargo as _EstadoEmbargo,
+        )
+        _embargo_svc = EmbargoService()
+        for snap in resultado.snapshots:
+            emb_rows = embargos_rows_por_vinc.get(str(snap.vinculacion_id))
+            if not emb_rows:
+                continue
+            embargos_dom = [
+                _Embargo(
+                    id=e["id"], tenant_id=e["tenant_id"], vinculacion_id=e["vinculacion_id"],
+                    categoria=_CategoriaEmbargo(e["categoria"]), monto_total=e["monto_total"],
+                    cuota_mensual_fija=e["cuota_mensual_fija"], cuenta_judicial=e["cuenta_judicial"],
+                    auto=_AutoJudicial(
+                        numero_proceso=e["numero_proceso"], despacho=e["despacho"],
+                        fecha_auto=e["fecha_auto"], fecha_notificacion=e["fecha_notificacion"],
+                        oficio_digital_hash=e["oficio_digital_hash"],
+                    ),
+                    estado=_EstadoEmbargo(e["estado"]), monto_pagado=e["monto_pagado"],
+                )
+                for e in emb_rows
+            ]
+            plan = _embargo_svc.calcular_plan(
+                salario=snap.total_devengos, smlmv=smlmv, embargos=embargos_dom,
+            )
+            if plan.total_descontado > 0:
+                snap.conceptos["EMBARGO"] = plan.total_descontado
+                snap.total_deducciones += plan.total_descontado
+                snap.neto -= plan.total_descontado
+
         # Inyectar retroactivos (devengos) en los snapshots
         for snap in resultado.snapshots:
             vid_str = str(snap.vinculacion_id)
@@ -1270,6 +1318,13 @@ def create_router() -> APIRouter:
                 snap.conceptos[code] = val
                 snap.total_deducciones += val
                 snap.neto -= val
+
+        # Reaplicar SET LOCAL (RLS): cualquier commit/rollback previo dentro de
+        # este endpoint (p.ej. el rollback por la tabla opcional
+        # solicitud_deduccion) termina la transacción y pierde el
+        # ``app.tenant_id`` emitido por el hook de sesión, dejando el INSERT
+        # en liquidacion_empleado sin contexto y violando la política RLS.
+        await session.execute(_text(f"SET LOCAL app.tenant_id = '{tenant_id}'"))
 
         # Borrar snapshots previos + insertar nuevos en UNA sola transacción
         from ...m02_motor.infrastructure.orm_models import LiquidacionEmpleadoModel as _LEM
@@ -1331,6 +1386,106 @@ def create_router() -> APIRouter:
             "conceptos_evaluados": [c.concept_code for c in conceptos],
             "snapshots": snapshots_out,
             "errores": errores_out,
+        }
+
+    @router.get("/{periodo_id}/vinculaciones/{vinculacion_id}/desprendible")
+    async def desprendible(
+        periodo_id: UUID,
+        vinculacion_id: UUID,
+        session: AsyncSession = Depends(_get_session),
+        tenant_id: UUID = Depends(_get_tenant_id),
+    ) -> dict:
+        """Desprendible de pago (comprobante de nómina) a partir de la última
+        liquidación persistida del empleado para este período. Sustituye al
+        stub de M22 (`PortalService.consultar_desprendible`, que aún no
+        integra con M17) por datos reales de `liquidacion_empleado`.
+        """
+        from decimal import Decimal
+        from sqlalchemy import select, text as _text
+        from ...m01_maestros.infrastructure.orm_models import (
+            VinculacionModel, EmpleadoPersonaModel, CargoModel,
+        )
+        from ...m02_motor.infrastructure.orm_models import LiquidacionEmpleadoModel as _LEM
+
+        repo = PeriodoRepository(session, tenant_id)
+        periodo = await repo.get(periodo_id)
+        if periodo is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "período no encontrado")
+
+        stmt_vinc = (
+            select(VinculacionModel, EmpleadoPersonaModel, CargoModel)
+            .join(EmpleadoPersonaModel, VinculacionModel.persona_id == EmpleadoPersonaModel.id)
+            .join(CargoModel, VinculacionModel.cargo_id == CargoModel.id)
+            .where(VinculacionModel.tenant_id == tenant_id, VinculacionModel.id == vinculacion_id)
+        )
+        row = (await session.execute(stmt_vinc)).first()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "vinculación no encontrada")
+        vinc, persona, cargo = row
+
+        stmt_liq = (
+            select(_LEM)
+            .where(_LEM.tenant_id == tenant_id, _LEM.periodo_id == periodo_id, _LEM.vinculacion_id == vinculacion_id)
+            .order_by(_LEM.snapshot_version.desc())
+            .limit(1)
+        )
+        liq = (await session.execute(stmt_liq)).scalar_one_or_none()
+        if liq is None:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                "no hay liquidación persistida para este empleado en este período — ejecuta la pre-liquidación primero",
+            )
+
+        ent_row = (await session.execute(
+            _text("SELECT nit, razon_social FROM entidad WHERE tenant_id = :tid"),
+            {"tid": str(tenant_id)},
+        )).first()
+
+        DEDUCCION_CODES_INYECTADOS = {"RETENCION_FUENTE", "LIBRANZA", "EMBARGO"}
+        devengados: list[dict] = []
+        deducciones: list[dict] = []
+        for c in (liq.conceptos_calculados or []):
+            rol = c.get("rol")
+            code = c.get("code", "")
+            valor = Decimal(str(c.get("valor", "0")))
+            if rol == "meta" or valor == 0:
+                continue
+            if rol == "concepto":
+                if code in DEDUCCION_CODES_INYECTADOS:
+                    deducciones.append({"codigo": code, "valor": float(valor)})
+                else:
+                    devengados.append({"codigo": code, "valor": float(valor)})
+            elif rol == "aporte_emp":
+                deducciones.append({"codigo": code, "valor": float(valor)})
+            # rol == "aporte_empr" (aportes patronales) no afecta el neto del empleado; se omite del desprendible
+
+        return {
+            "empresa": {
+                "nit": ent_row[0] if ent_row else None,
+                "razon_social": ent_row[1] if ent_row else None,
+            },
+            "empleado": {
+                "vinculacion_id": str(vinc.id),
+                "cedula": persona.cedula,
+                "nombres": persona.nombres,
+                "apellidos": persona.apellidos,
+                "cargo": cargo.denominacion,
+                "fecha_ingreso": str(vinc.fecha_ingreso) if vinc.fecha_ingreso else None,
+            },
+            "periodo": {
+                "id": str(periodo.id),
+                "fecha_inicio": str(periodo.fecha_inicio),
+                "fecha_fin": str(periodo.fecha_fin),
+                "estado": periodo.estado.value,
+            },
+            "salario_base": float(vinc.salario_base) if vinc.salario_base else float(cargo.asignacion_basica),
+            "devengados": devengados,
+            "deducciones": deducciones,
+            "total_devengos": float(liq.total_devengos),
+            "total_deducciones": float(liq.total_deducciones),
+            "neto_pagado": float(liq.neto),
+            "snapshot_version": liq.snapshot_version,
+            "liquidacion_estado": liq.estado,
         }
 
     return router

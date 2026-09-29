@@ -5,8 +5,8 @@
  */
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? (
   typeof window !== "undefined" && window.location.hostname !== "localhost"
-    ? `${window.location.protocol}//${window.location.hostname}:8765`
-    : "http://localhost:8765"
+    ? `${window.location.protocol}//${window.location.hostname}:16090`
+    : "http://localhost:16090"
 );
 
 class ApiError extends Error {
@@ -32,17 +32,11 @@ function getTenantIdFromToken(): string | null {
   return claims?.tenant_id ?? null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function api<T = any>(
-  path: string,
-  init: RequestInit & { json?: unknown; auth?: boolean } = {}
-): Promise<T> {
-  const { json, auth = true, headers, ...rest } = init;
+function buildAuthHeaders(
+  headers: HeadersInit | undefined,
+  auth: boolean
+): Headers {
   const h = new Headers(headers);
-  if (json !== undefined) {
-    h.set("content-type", "application/json");
-    rest.body = JSON.stringify(json);
-  }
   if (auth) {
     const token = getToken();
     if (token) h.set("authorization", `Bearer ${token}`);
@@ -50,6 +44,26 @@ export async function api<T = any>(
   if (!h.has("x-tenant-id")) {
     const tenantId = getTenantIdFromToken();
     if (tenantId) h.set("x-tenant-id", tenantId);
+  }
+  return h;
+}
+
+function notifyIfUnauthorized(status: number, auth: boolean) {
+  if (status === 401 && typeof window !== "undefined" && auth) {
+    window.dispatchEvent(new CustomEvent("nomina:unauthorized"));
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function api<T = any>(
+  path: string,
+  init: RequestInit & { json?: unknown; auth?: boolean } = {}
+): Promise<T> {
+  const { json, auth = true, headers, ...rest } = init;
+  const h = buildAuthHeaders(headers, auth);
+  if (json !== undefined) {
+    h.set("content-type", "application/json");
+    rest.body = JSON.stringify(json);
   }
 
   const res = await fetch(`${API_BASE}${path}`, { ...rest, headers: h });
@@ -62,9 +76,7 @@ export async function api<T = any>(
   }
 
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined" && auth) {
-      window.dispatchEvent(new CustomEvent("nomina:unauthorized"));
-    }
+    notifyIfUnauthorized(res.status, auth);
     const detail =
       (parsed as { detail?: unknown } | null)?.detail ?? parsed ?? res.statusText;
     throw new ApiError(
@@ -74,6 +86,57 @@ export async function api<T = any>(
     );
   }
   return parsed as T;
+}
+
+/**
+ * Como `api()`, pero para respuestas binarias (PDF, XML, XLSX) que no se
+ * pueden parsear como JSON. Centraliza la inyección de Bearer/X-Tenant-Id
+ * para no reimplementarla por archivo (auditoría técnica §8).
+ *
+ * Devuelve el `Response` ya validado (res.ok garantizado, o lanza
+ * `ApiError`) para que el caller pueda leer headers (p.ej.
+ * content-disposition) antes de consumir el body con `.blob()`.
+ */
+export async function apiBlob(
+  path: string,
+  init: RequestInit & { json?: unknown; auth?: boolean } = {}
+): Promise<Response> {
+  const { json, auth = true, headers, ...rest } = init;
+  const h = buildAuthHeaders(headers, auth);
+  if (json !== undefined) {
+    h.set("content-type", "application/json");
+    rest.body = JSON.stringify(json);
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, { ...rest, headers: h });
+  if (!res.ok) {
+    notifyIfUnauthorized(res.status, auth);
+    const text = await res.text();
+    let detail: unknown = text || res.statusText;
+    try {
+      detail = (JSON.parse(text) as { detail?: unknown }).detail ?? detail;
+    } catch {
+      // cuerpo no-JSON, se deja el texto tal cual
+    }
+    throw new ApiError(
+      res.status,
+      typeof detail === "string" ? detail : `HTTP ${res.status}`,
+      detail
+    );
+  }
+  return res;
+}
+
+/** Dispara la descarga de un Blob ya obtenido, con el nombre dado. */
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 // ----- Tipos compartidos -----

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Gavel, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, EmptyState, Input, Select, SectionHeader } from "@/components/ui";
+import { EmpleadoPicker } from "@/components/empleado-picker";
 import { api, ApiError, fmtCOP, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -48,6 +49,7 @@ export default function EmbargosPage() {
   const [loading, setLoading] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("ALL");
+  const [nuevaVincId, setNuevaVincId] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -72,6 +74,15 @@ export default function EmbargosPage() {
     });
   }, [embargos, personas, vinculaciones]);
 
+  const empleadoOptions = useMemo(() => {
+    return vinculaciones
+      .map((v) => {
+        const p = personas.find((pp) => pp.id === v.persona_id);
+        return p ? { vinculacion_id: v.id, cedula: p.cedula, nombres: p.nombres, apellidos: p.apellidos } : null;
+      })
+      .filter((o): o is NonNullable<typeof o> => o !== null);
+  }, [vinculaciones, personas]);
+
   const filtered = useMemo(() => {
     let r = enriched;
     if (busqueda.trim()) {
@@ -92,7 +103,7 @@ export default function EmbargosPage() {
 
   const cambiarEstado = async (id: string, estado: string) => {
     try { await api(`/api/v1/embargos/${id}/estado`, { method: "PATCH", json: { estado } }); load(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (
@@ -108,7 +119,9 @@ export default function EmbargosPage() {
       {showForm && (
         <Card className="mb-6 p-7">
           <div className="text-[11px] uppercase tracking-[0.18em] text-terracotta-600 font-semibold mb-4">Registrar embargo</div>
-          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); try {
+          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget);
+            if (!fd.get("vinculacion_id")) { setError("Selecciona un empleado de la lista."); return; }
+            try {
             await api("/api/v1/embargos", { method: "POST", json: {
               vinculacion_id: fd.get("vinculacion_id"),
               categoria: fd.get("categoria"),
@@ -123,9 +136,9 @@ export default function EmbargosPage() {
               incluye_liquidacion: fd.get("incluye_liquidacion") === "on",
               juzgado_id: fd.get("juzgado_id") || null,
               demandante_nombre: fd.get("demandante_nombre") || null,
-            }}); setShowForm(false); load();
-          } catch (err) { setError(err instanceof ApiError ? err.message : "Error"); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Input label="Vinculación ID" name="vinculacion_id" required className="font-mono text-xs" />
+            }}); setShowForm(false); setNuevaVincId(""); load();
+          } catch (err) { setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo."); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <EmpleadoPicker label="Empleado" name="vinculacion_id" options={empleadoOptions} value={nuevaVincId} onChange={setNuevaVincId} required />
             <Select label="Categoría" name="categoria" options={[
               { value: "ALIMENTOS_MENORES", label: "Alimentos menores" },
               { value: "ALIMENTOS_OTROS", label: "Alimentos otros" },
@@ -156,7 +169,7 @@ export default function EmbargosPage() {
             </div>
             <div className="md:col-span-3 flex gap-3 pt-2">
               <Button type="submit">Registrar</Button>
-              <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button>
+              <Button type="button" variant="ghost" onClick={() => { setShowForm(false); setNuevaVincId(""); }}>Cancelar</Button>
             </div>
           </form>
         </Card>

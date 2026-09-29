@@ -3,7 +3,7 @@
 ## Prerequisites
 - **Python**: 3.10+
 - **PostgreSQL**: 17+ con extensiones btree_gist
-- **AWS S3**: Bucket configurado (o MinIO para local)
+- **Storage**: filesystem local — directorio en `STORAGE_ROOT_PATH` con permisos de escritura (no requiere S3/MinIO; ver auditoría técnica §5)
 - **Redis**: 7+ (rate limiting, sessions)
 
 ## Environment Variables
@@ -11,12 +11,8 @@
 # Database
 DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/nomina
 
-# S3 Storage
-S3_BUCKET_NAME=nomina-dev-storage
-S3_REGION=us-east-1
-S3_PRESIGNED_URL_EXPIRATION=3600
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
+# Local filesystem storage (implementación actual — no S3/MinIO)
+STORAGE_ROOT_PATH=./storage
 
 # Existing (Cycle 1)
 JWT_SECRET_KEY=...
@@ -53,14 +49,13 @@ pytest tests/ -v --tb=short
 ```
 
 ## New Dependencies (Cycle 2)
-- `boto3>=1.34` — AWS S3 client
 - `python-magic>=0.4.27` — File content-type validation (magic bytes)
 - `Pillow>=10.0` — Image processing (photo resize)
 
 ## New Modules
 ```
 src/nomina/
-├── core/storage/              # C-STORAGE (S3 transversal)
+├── core/storage/              # C-STORAGE (filesystem local, transversal)
 ├── modules/
 │   ├── talento_humano/        # BC3
 │   │   ├── hoja_vida/         # G1S1

@@ -38,7 +38,7 @@ export default function CentrosCostoPage() {
         api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
       ]);
       setCentros(cs); setPersonas(ps); setVinculaciones(vs);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -48,6 +48,15 @@ export default function CentrosCostoPage() {
     const q = busqueda.toLowerCase();
     return centros.filter((c) => c.codigo.toLowerCase().includes(q) || c.nombre.toLowerCase().includes(q));
   }, [centros, busqueda]);
+
+  const empsFiltrados = useMemo(() => {
+    if (!busquedaEmp.trim()) return vinculaciones.slice(0, 20);
+    const q = busquedaEmp.toLowerCase();
+    return vinculaciones.filter((v) => {
+      const p = personas.find((x) => x.id === v.persona_id);
+      return p && (p.cedula.includes(q) || p.nombres.toLowerCase().includes(q) || p.apellidos.toLowerCase().includes(q));
+    }).slice(0, 20);
+  }, [vinculaciones, personas, busquedaEmp]);
 
   if (!ready || !user) return null;
 
@@ -60,14 +69,14 @@ export default function CentrosCostoPage() {
     try {
       await api("/api/v1/centros-costo", { method: "POST", json: { codigo: fd.get("codigo"), nombre: fd.get("nombre") } });
       setShowForm(false); load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const cambiarEstado = async (id: string, estado: string) => {
     try {
       await api(`/api/v1/centros-costo/${id}`, { method: "PATCH", json: { estado } });
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   // Cargar asignaciones de un empleado
@@ -77,7 +86,7 @@ export default function CentrosCostoPage() {
       const asigs = await api<Asignacion[]>(`/api/v1/centros-costo/asignaciones/${vincId}`);
       setAsignacionesActuales(asigs);
       setAsignaciones(asigs.map((a) => ({ centro_costo_id: a.centro_costo_id, porcentaje: String(a.porcentaje) })));
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoadingAsig(false); }
   };
 
@@ -96,19 +105,10 @@ export default function CentrosCostoPage() {
       });
       setShowAsignar(false); setAsignaciones([]); setSelectedVinc("");
       setError(null);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const totalPct = asignaciones.reduce((a, x) => a + (parseFloat(x.porcentaje) || 0), 0);
-
-  const empsFiltrados = useMemo(() => {
-    if (!busquedaEmp.trim()) return vinculaciones.slice(0, 20);
-    const q = busquedaEmp.toLowerCase();
-    return vinculaciones.filter((v) => {
-      const p = personas.find((x) => x.id === v.persona_id);
-      return p && (p.cedula.includes(q) || p.nombres.toLowerCase().includes(q) || p.apellidos.toLowerCase().includes(q));
-    }).slice(0, 20);
-  }, [vinculaciones, personas, busquedaEmp]);
 
   return (
     <AppShell>

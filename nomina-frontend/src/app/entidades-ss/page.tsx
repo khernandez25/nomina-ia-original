@@ -79,7 +79,7 @@ export default function EntidadesPage() {
       const updated = await api<Entidad>(`/api/v1/config/entidades-ss/${e.id}/toggle`, { method: "POST" });
       setItems((cur) => cur.map((x) => (x.id === e.id ? updated : x)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Error");
+      setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     }
   };
 

@@ -135,6 +135,9 @@ def create_router() -> APIRouter:
             prima_servicios=Decimal(row.prima_servicios),
             vacaciones=Decimal(row.vacaciones),
             indemnizacion_moratoria=Decimal(row.indemnizacion_moratoria),
+            # No se persiste en liquidacion_definitiva y no lo usa DianXmlService;
+            # placeholder para satisfacer el constructor de ResumenDefinitiva.
+            descuento_dias_adelantados=Decimal("0"),
             total=Decimal(row.total),
         )
         consecutivo = await repo.next_consecutivo()

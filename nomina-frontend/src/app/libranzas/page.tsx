@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, CreditCard, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Button, Card, EmptyState, Input, Select, SectionHeader } from "@/components/ui";
+import { EmpleadoPicker } from "@/components/empleado-picker";
 import { api, ApiError, fmtCOP, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -38,6 +39,7 @@ export default function LibranzasPage() {
   const [loading, setLoading] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("ALL");
+  const [nuevaVincId, setNuevaVincId] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -48,7 +50,7 @@ export default function LibranzasPage() {
         api<Vinculacion[]>("/api/v1/maestros/vinculaciones"),
       ]);
       setLibranzas(ls); setPersonas(ps); setVinculaciones(vs);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -60,6 +62,15 @@ export default function LibranzasPage() {
       return { ...l, persona };
     });
   }, [libranzas, personas, vinculaciones]);
+
+  const empleadoOptions = useMemo(() => {
+    return vinculaciones
+      .map((v) => {
+        const p = personas.find((pp) => pp.id === v.persona_id);
+        return p ? { vinculacion_id: v.id, cedula: p.cedula, nombres: p.nombres, apellidos: p.apellidos } : null;
+      })
+      .filter((o): o is NonNullable<typeof o> => o !== null);
+  }, [vinculaciones, personas]);
 
   const filtered = useMemo(() => {
     let r = enriched;
@@ -81,7 +92,7 @@ export default function LibranzasPage() {
 
   const cambiarEstado = async (id: string, estado: string) => {
     try { await api(`/api/v1/libranzas/${id}/estado`, { method: "PATCH", json: { estado } }); load(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (
@@ -97,7 +108,9 @@ export default function LibranzasPage() {
       {showForm && (
         <Card className="mb-6 p-7">
           <div className="text-[11px] uppercase tracking-[0.18em] text-terracotta-600 font-semibold mb-4">Registrar libranza</div>
-          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); try {
+          <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget);
+            if (!fd.get("vinculacion_id")) { setError("Selecciona un empleado de la lista."); return; }
+            try {
             await api("/api/v1/libranzas", { method: "POST", json: {
               vinculacion_id: fd.get("vinculacion_id"),
               numero_operadora: fd.get("numero_operadora"),
@@ -109,9 +122,9 @@ export default function LibranzasPage() {
               cuenta_bancaria: fd.get("cuenta_bancaria"),
               autorizacion_hash: fd.get("hash"),
               fecha_registro: fd.get("fecha_registro"),
-            }}); setShowForm(false); load();
-          } catch (err) { setError(err instanceof ApiError ? err.message : "Error"); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Input label="Vinculación ID" name="vinculacion_id" required className="font-mono text-xs" />
+            }}); setShowForm(false); setNuevaVincId(""); load();
+          } catch (err) { setError(err instanceof ApiError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo."); }}} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <EmpleadoPicker label="Empleado" name="vinculacion_id" options={empleadoOptions} value={nuevaVincId} onChange={setNuevaVincId} required />
             <Input label="Operadora (nro.)" name="numero_operadora" required />
             <Input label="Nombre operadora" name="operadora_nombre" required />
             <Select label="Tipo cuota" name="tipo_cuota" options={[{ value: "FIJA", label: "Fija" }, { value: "VARIABLE", label: "Variable" }]} />
@@ -123,7 +136,7 @@ export default function LibranzasPage() {
             <div className="md:col-span-3"><Input label="Hash SHA-256 autorización" name="hash" required className="font-mono text-xs" /></div>
             <div className="md:col-span-3 flex gap-3 pt-2">
               <Button type="submit">Registrar</Button>
-              <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button>
+              <Button type="button" variant="ghost" onClick={() => { setShowForm(false); setNuevaVincId(""); }}>Cancelar</Button>
             </div>
           </form>
         </Card>

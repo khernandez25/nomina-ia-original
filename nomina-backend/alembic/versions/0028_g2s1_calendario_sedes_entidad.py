@@ -3,14 +3,14 @@
 Tables: calendario_festivo, evento_institucional, sede, entidad_institucional.
 RLS on all tables.
 
-Revision ID: 0028_g2s1_calendario_sedes_entidad
+Revision ID: 0028_g2s1_calendario_sedes
 Revises: 0027_g1s5_manuales_funciones
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "0028_g2s1_calendario_sedes_entidad"
+revision = "0028_g2s1_calendario_sedes"
 down_revision = "0027_g1s5_manuales_funciones"
 branch_labels = None
 depends_on = None

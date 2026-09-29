@@ -4,14 +4,14 @@ Tables: competencia, periodo_evaluacion, escala_calificacion, compromiso_laboral
         evidencia_compromiso, competencia_evaluacion, calificacion_desempeno.
 RLS on all tables.
 
-Revision ID: 0026_g1s4_evaluacion_competencias
+Revision ID: 0026_g1s4_eval_competencias
 Revises: 0025_g1s3_seleccion_dotacion
 """
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
 
-revision = "0026_g1s4_evaluacion_competencias"
+revision = "0026_g1s4_eval_competencias"
 down_revision = "0025_g1s3_seleccion_dotacion"
 branch_labels = None
 depends_on = None

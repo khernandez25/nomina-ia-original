@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..domain.entities import Entidad
 from ..infrastructure.repository import EntidadRepository
-from .....core.storage.infrastructure.s3_storage import S3StorageService
+from .....core.storage.infrastructure.local_storage import LocalStorageService
 
 class EntidadIn(BaseModel):
     nit: str = Field(..., max_length=20)
@@ -77,7 +77,7 @@ def create_router() -> APIRouter:
         existing = await repo.get(entidad_id)
         if not existing:
             raise HTTPException(404, "Entidad no encontrada")
-        storage = S3StorageService()
+        storage = LocalStorageService()
         content = await file.read()
         key = f"{x_tenant_id}/logos/{entidad_id}.png"
         await storage.upload_with_key(key, content, file.content_type or "image/png")

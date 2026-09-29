@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarRange } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Badge, Button, Card, SectionHeader } from "@/components/ui";
+import { AttributeField, Badge, Button, Card, SectionHeader } from "@/components/ui";
 import { api, ApiError, fmtDate } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -17,6 +17,8 @@ interface Periodo {
   fecha_fin: string;
   estado: "ABIERTO" | "PRE_NOMINA" | "APROBADO" | "CERRADO";
 }
+
+interface TipoNomina { id: string; codigo: string; nombre: string; }
 
 const TONE: Record<Periodo["estado"], "neutral" | "info" | "warn" | "success"> = {
   ABIERTO: "info",
@@ -32,6 +34,7 @@ export default function PeriodoDetailPage() {
   const router = useRouter();
   const { ready, user } = useAuth();
   const [periodo, setPeriodo] = useState<Periodo | null>(null);
+  const [tiposNomina, setTiposNomina] = useState<TipoNomina[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,6 +46,7 @@ export default function PeriodoDetailPage() {
       .catch((e) =>
         setError(e instanceof ApiError ? e.message : "Error cargando período")
       );
+    api<TipoNomina[]>("/api/v1/config/tipos-nomina").then(setTiposNomina).catch(() => {});
   }, [ready, user, params.id]);
 
   if (!ready || !user) return null;
@@ -86,7 +90,7 @@ export default function PeriodoDetailPage() {
       ) : (
         <>
           <SectionHeader
-            eyebrow={`Período · ${periodo.id.slice(0, 8)}`}
+            eyebrow={`Período · ${periodo.tipo}`}
             title={
               <span className="flex items-center gap-4">
                 <CalendarRange size={40} className="text-ink-400" />
@@ -163,10 +167,9 @@ export default function PeriodoDetailPage() {
 
           {/* Atributos */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-cream-300 border border-cream-300">
-            <Field label="ID" value={periodo.id} mono />
-            <Field label="Tipo nómina" value={periodo.tipo_nomina_id} mono />
-            <Field label="Periodicidad" value={periodo.tipo} />
-            <Field
+            <AttributeField label="Tipo nómina" value={tiposNomina.find((t) => t.id === periodo.tipo_nomina_id)?.nombre ?? periodo.tipo_nomina_id} />
+            <AttributeField label="Periodicidad" value={periodo.tipo} />
+            <AttributeField
               label="Duración"
               value={`${
                 Math.round(
@@ -186,16 +189,5 @@ export default function PeriodoDetailPage() {
         </>
       )}
     </AppShell>
-  );
-}
-
-function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="bg-cream-50 p-5">
-      <div className="text-[10px] uppercase tracking-[0.14em] text-ink-500 font-semibold mb-1.5">
-        {label}
-      </div>
-      <div className={`text-sm text-ink-900 ${mono ? "font-mono" : ""} break-all`}>{value}</div>
-    </div>
   );
 }

@@ -1,0 +1,15 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_API_BASE se hornea en el bundle del navegador en build
+        # time (fetch directo del browser al backend publico, no via red
+        # interna docker) -- si cambia SERVER_IP hay que reconstruir.
+        NEXT_PUBLIC_API_BASE: http://${SERVER_IP:-99.0.4.14}:16090
+    image: infortributos/nomina-frontend:dev
+    container_name: nomina-frontend
+    ports:
+      - "16091:3000"
+    restart: unless-stopped

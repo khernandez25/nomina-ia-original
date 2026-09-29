@@ -1,5 +1,9 @@
 # NFR Requirements — Unit-G1S1: Hoja de Vida + Expediente + Storage
 
+> **NOTA (post-auditoría técnica)**: las menciones a S3/MinIO reflejan el
+> diseño original. El storage real es filesystem local (`STORAGE_ROOT_PATH`)
+> — ver auditoría técnica §5.
+
 ## Performance
 
 - **NFR-G1S1-P1**: Listado de formacion/experiencia por persona < 50ms (P95)

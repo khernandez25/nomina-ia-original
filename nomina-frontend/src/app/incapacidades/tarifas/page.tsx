@@ -39,7 +39,7 @@ export default function TarifasIncapacidadPage() {
   const load = async () => {
     try {
       setTarifas(await api<Tarifa[]>("/api/v1/incapacidades/tarifas"));
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
     finally { setLoading(false); }
   };
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
@@ -69,14 +69,14 @@ export default function TarifasIncapacidadPage() {
       });
       setShowForm(false);
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   const eliminar = async (id: string) => {
     try {
       await api(`/api/v1/incapacidades/tarifas/${id}`, { method: "DELETE" });
       load();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Error"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "Ocurrió un error inesperado. Intenta de nuevo."); }
   };
 
   return (

@@ -19,6 +19,7 @@ export default function GradosSalarialesPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [body, setBody] = useState({ nivel: "PROFESIONAL", grado: "", asignacion_basica: 0, denominacion: "" });
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -29,8 +30,6 @@ export default function GradosSalarialesPage() {
 
   useEffect(() => { if (ready && user) load(); }, [ready, user]);
   if (!ready || !user) return null;
-
-  const [body, setBody] = useState({ nivel: "PROFESIONAL", grado: "", asignacion_basica: 0, denominacion: "" });
 
   const crear = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null);
